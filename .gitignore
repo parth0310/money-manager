@@ -1,0 +1,26 @@
+# Dependencies and build output
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Secrets
+.env*
+!.env.example
+
+# Private data: never commit real financial data or screenshots
+/screenshots/
+/exports/
+/backups/
+*.xlsx
+*.csv
+*.backup.json
+
+# Test output
+coverage/
+playwright-report/
+test-results/
+
+# Local machine files
+.DS_Store
+*.log
+.claude/settings.local.json

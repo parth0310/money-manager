@@ -1,0 +1,61 @@
+# Money Manager
+
+Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` is the full specification: read the relevant section before starting a phase.
+
+## How to work
+
+- The user is a beginner and wants to learn. Explain in plain words.
+- One phase at a time (spec section 9). Plan first and wait for approval. Never build features from a later phase early.
+- At the end of a phase: run all checks, say what was built, list how to test it by hand, commit, then stop.
+- Give exact click-by-click steps for anything the user must do.
+- Never ask for a secret in chat. Say where to enter it.
+- Ask before adding another large dependency, or if the spec is unclear.
+
+Current phase: 0 (setup).
+
+## Commands
+
+- `npm run dev`: local app at http://localhost:5173/money-manager/
+- `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:e2e`: all must pass before a commit
+- `npm run format`: fix formatting
+- `test:e2e` makes a production build and serves it on port 4173
+
+## Structure
+
+- `src/pages/`: one component per screen
+- `src/App.tsx`: routes. Use hash routing, because GitHub Pages has no server-side routing
+- `src/index.css`: Tailwind and design tokens
+- `src/**/*.test.tsx`: unit and component tests
+- `e2e/`: Playwright tests, run on iPhone (WebKit) and desktop (Chromium)
+- `.github/workflows/ci.yml`: runs all checks, then deploys `main` to GitHub Pages
+
+The Vite `base` must match the GitHub repository name (`money-manager`).
+
+## Version limits
+
+- TypeScript stays on 6.0 until typescript-eslint supports 7.
+- jsdom stays on 29 until local Node is at least 24.15.
+
+## Money rules
+
+- Store whole cents as integers. Never use floating-point numbers for money.
+- `amount_cents` is always positive. The type decides the direction.
+- Transfers change account balances but never count as income or expenses.
+- Balance = starting balance + income - expenses + transfers in - transfers out.
+- EUR in German format: `1.234,56 €`. Accept a comma or a dot as the decimal separator, and never misread `1.234,56`.
+- Dates are calendar dates without a time. "Today" uses Europe/Berlin.
+- Deletes are soft deletes, removed permanently after 30 days.
+
+## Security
+
+- The repository is public. Never commit real financial data, exports, backups, screenshots or secrets. Use invented data.
+- Only the Supabase URL and publishable key may appear in the frontend. All other keys are Edge Function secrets.
+- Row Level Security on every table, proven by tests. Schema changes only through SQL migration files.
+- No analytics or trackers. Never log financial data.
+
+## Quality
+
+- Strict TypeScript with no `any`. Small components, with business logic in separate, tested functions.
+- Phone first, from 320 px. Touch targets at least 44 x 44 px, input text at least 16 px, safe areas respected.
+- WCAG 2.2 AA. Never use color alone to show income or expense.
+- Every screen has loading, empty, error and success states.

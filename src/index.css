@@ -1,0 +1,17 @@
+@import 'tailwindcss';
+
+/* Temporary design tokens. The real design is decided in Phase 1. */
+@theme {
+  --color-surface: light-dark(#f8fafc, #0f172a);
+  --color-ink: light-dark(#0f172a, #f1f5f9);
+  --color-ink-muted: light-dark(#475569, #cbd5e1);
+}
+
+:root {
+  color-scheme: light dark;
+}
+
+body {
+  background-color: var(--color-surface);
+  color: var(--color-ink);
+}
