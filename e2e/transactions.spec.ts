@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectToBeAccessible, expectToFitSmallPhone } from './helpers';
+import {
+  expectToBeAccessible,
+  expectToFitSmallPhone,
+  startSignedIn,
+} from './helpers';
 
 const VIEWS = ['Daily', 'Monthly', 'Yearly', 'Calendar'];
 
@@ -11,6 +15,7 @@ async function showView(page: Page, name: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime('2026-12-29T12:00:00Z');
+  await startSignedIn(page);
 });
 
 test('opens without errors', async ({ page }) => {

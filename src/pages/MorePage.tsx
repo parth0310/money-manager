@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   Shapes,
   TriangleAlert,
+  UserRound,
   type LucideIcon,
 } from 'lucide-react';
 import { Link } from 'react-router';
@@ -11,8 +12,8 @@ import { Field } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { cardClass, selectClass, secondaryButton } from '../components/styles';
-import { useToast } from '../components/Toast';
 import { useDemo } from '../demo/store';
+import { useAuth } from '../features/auth/context';
 
 function MenuLink(props: {
   to: string;
@@ -42,12 +43,18 @@ function MenuLink(props: {
 
 export function MorePage() {
   const { theme, setTheme, monthStartDay, setMonthStartDay } = useDemo();
-  const showToast = useToast();
+  const { displayName, signOut } = useAuth();
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
       <PageHeader title="More" />
       <ul className={cardClass}>
+        <MenuLink
+          to="/more/account"
+          icon={UserRound}
+          title="My account"
+          text={displayName}
+        />
         <MenuLink
           to="/more/categories"
           icon={Shapes}
@@ -120,7 +127,7 @@ export function MorePage() {
         type="button"
         className={`${secondaryButton} w-full`}
         onClick={() => {
-          showToast('Signing in and out arrives in Phase 2');
+          void signOut('local');
         }}
       >
         Sign out

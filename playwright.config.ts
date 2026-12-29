@@ -18,6 +18,8 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npm run preview -- --port 4173 --strictPort',
     url,
+    // A pretend server, answered by e2e/helpers.ts.
+    env: { VITE_SUPABASE_URL: 'https://supabase.test' },
     reuseExistingServer: false,
   },
 });

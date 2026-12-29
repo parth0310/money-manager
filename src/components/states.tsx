@@ -26,16 +26,24 @@ export function LoadingState() {
   );
 }
 
-export function ErrorState({ onRetry }: { onRetry: () => void }) {
+interface ErrorStateProps {
+  title?: string;
+  text?: string;
+  onRetry: () => void;
+}
+
+export function ErrorState({
+  title = 'Your entries could not be loaded',
+  text = 'Check your internet connection, then try again. Nothing was lost.',
+  onRetry,
+}: ErrorStateProps) {
   return (
     <div
       role="alert"
       className="rounded-2xl border border-expense px-6 py-10 text-center"
     >
-      <p className="font-semibold">Your entries could not be loaded</p>
-      <p className="mt-1 mb-4 text-ink-muted">
-        Check your internet connection, then try again. Nothing was lost.
-      </p>
+      <p className="font-semibold">{title}</p>
+      <p className="mt-1 mb-4 text-ink-muted">{text}</p>
       <button type="button" className={secondaryButton} onClick={onRetry}>
         Try again
       </button>

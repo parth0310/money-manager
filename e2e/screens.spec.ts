@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectToBeAccessible, expectToFitSmallPhone } from './helpers';
+import {
+  expectToBeAccessible,
+  expectToFitSmallPhone,
+  startSignedIn,
+} from './helpers';
 
 const SCREENS = [
   '/search',
@@ -12,6 +16,7 @@ const SCREENS = [
   '/accounts/card',
   '/accounts/card/edit',
   '/more',
+  '/more/account',
   '/more/categories',
   '/more/categories/gym',
   '/more/export',
@@ -26,6 +31,7 @@ async function open(page: Page, path: string) {
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime('2026-12-29T12:00:00Z');
+  await startSignedIn(page);
 });
 
 test('adds, edits, deletes and restores an entry', async ({ page }) => {

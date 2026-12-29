@@ -66,6 +66,9 @@ export function AppShell() {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:px-10 lg:py-6">
+        <p className="mx-auto mt-2 max-w-xl rounded-xl bg-brand-soft px-3 py-2 text-center text-sm">
+          Preview with invented data. Nothing you enter here is saved yet.
+        </p>
         <Suspense fallback={<LoadingState />}>
           <Outlet />
         </Suspense>

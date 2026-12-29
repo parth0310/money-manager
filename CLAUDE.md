@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. All screens use invented data kept in memory. Current phase: 2 (backend and sign-in), on the branch `phase-2-backend`. The database and its tests are written. Next: the owner creates the Supabase project, then sign-in is built. Screens keep their invented data until Phase 3.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. All screens use invented data kept in memory. Current phase: 2 (backend and sign-in), on the branch `phase-2-backend`. The database is live in the Supabase project `money-manager`, and sign-in and My account are built. Next: the owner tests with the two test users, then the branch is merged. Screens keep their invented data until Phase 3.
 
 ## Design decisions that refine the spec
 
@@ -27,6 +27,10 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 
 - `npm run dev`: local app at http://localhost:5173/money-manager/
 - `npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:e2e`: all must pass before a commit
+- `npm run test:auth`: real sign-in tests. They need a local Supabase server (Docker), so they run on GitHub
+- `npm run reset-password`: for the owner, see `docs/reset-a-password.md`
+- `npx supabase db push --remote`: apply new migrations to the real project. Preview with `--dry-run` first
+- `npx supabase gen types --remote --schema public > src/lib/database.types.ts`: after every schema change
 - `npm run format`: fix formatting
 - `test:e2e` makes a production build and serves it on port 4173
 
@@ -37,6 +41,9 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - `src/components/`: shared parts, such as the navigation
 - `src/lib/`: money, date and total calculations, with tests
 - `src/demo/`: invented data kept in memory (`store.tsx`), replaced in Phase 3
+- `src/config.ts`: the public Supabase URL and key
+- `src/features/auth/`: `AuthGate` shows the app only to a signed-in user who finished the first sign-in
+- `src/test/fakeSupabase.ts`: pretend server for component and browser tests, which must never reach the real project
 - `src/App.tsx`: routes. Use hash routing, because GitHub Pages has no server-side routing
 - `src/index.css`: Tailwind and design tokens
 - `src/**/*.test.tsx`: unit and component tests
@@ -73,6 +80,7 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 
 - Accounts are by invitation only. Public sign-up stays off, and there is no "Forgot password" until an email service is set up. Ask before adding either.
 - First sign-in requires a new password, then creates that user's own starter data.
+- `user_metadata.password_set` must be `true` before the app opens. A password reset by the owner sets it to `false`, so a new password is required again.
 - Signing out clears all cached financial data from the device.
 - A wrong email and a wrong password show the same message.
 - Splitwise (phase 6) is for the owner's account only, checked on the server too.

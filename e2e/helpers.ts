@@ -1,5 +1,48 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
+import { FAKE_URL, FakeSupabase } from '../src/test/fakeSupabase';
+
+/** Answers every request to Supabase with the pretend server. */
+export async function answerWithFakeSupabase(
+  page: Page,
+): Promise<FakeSupabase> {
+  const server = new FakeSupabase();
+  await page.route(`${FAKE_URL}/**`, async (route) => {
+    const request = route.request();
+    const headers = {
+      'access-control-allow-origin': '*',
+      'access-control-allow-headers':
+        request.headers()['access-control-request-headers'] ?? '*',
+      'access-control-allow-methods': '*',
+    };
+    if (request.method() === 'OPTIONS') {
+      await route.fulfill({ status: 204, headers });
+      return;
+    }
+    const { status, body } = server.handle({
+      method: request.method(),
+      url: request.url(),
+      authorization: request.headers().authorization ?? '',
+      body: request.postData() ?? '',
+    });
+    await route.fulfill({
+      status,
+      headers: { ...headers, 'content-type': 'application/json' },
+      body: body === null ? '' : JSON.stringify(body),
+    });
+  });
+  return server;
+}
+
+/** Opens the app as Anna, who has finished the first sign-in. */
+export async function startSignedIn(page: Page): Promise<FakeSupabase> {
+  const server = await answerWithFakeSupabase(page);
+  const session = { ...server.createSession(), expires_at: 4_000_000_000 };
+  await page.addInitScript((value) => {
+    localStorage.setItem('pfennig-session', value);
+  }, JSON.stringify(session));
+  return server;
+}
 
 /** Checks for sideways scrolling and controls smaller than 44 x 44 px. */
 export async function expectToFitSmallPhone(page: Page, name: string) {

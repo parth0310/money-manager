@@ -52,6 +52,9 @@ function useDemoState() {
   const { theme } = state;
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
+    return () => {
+      delete document.documentElement.dataset.theme;
+    };
   }, [theme]);
 
   function update(change: (current: DemoState) => Partial<DemoState>) {
