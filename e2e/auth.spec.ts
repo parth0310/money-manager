@@ -95,6 +95,7 @@ test('changes the name and the password', async ({ page }) => {
   await page.getByLabel('Name').fill('Annika');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Name saved')).toBeVisible();
+  await expect(page.getByText('Preview with invented data')).toBeHidden();
 
   const current = page.getByRole('textbox', { name: 'Current password' });
   await current.fill('wrong-password');

@@ -61,7 +61,7 @@ jobs:
       - run: npx supabase db lint --schema public --fail-on warning
       - run: npx supabase test db
       # Signs in and out for real, on the same throwaway server.
-      - run: npx supabase status -o env >> "$GITHUB_ENV"
+      - run: npx supabase status -o env | tr -d '"' >> "$GITHUB_ENV"
       - run: npm run test:auth
 
   # Runs only on main, and only if every check above passed.
