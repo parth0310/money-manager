@@ -1,4 +1,4 @@
-# Money Manager
+# Pfennig
 
 A personal money manager, built as an installable web app.
 

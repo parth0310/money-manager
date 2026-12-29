@@ -1,4 +1,4 @@
-# Money Manager
+# Pfennig (repository: money-manager)
 
 Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` is the full specification: read the relevant section before starting a phase.
 
@@ -11,7 +11,7 @@ Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` i
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design), waiting for plan approval.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design). Step 1, the look of the Transactions screen, is waiting for approval. Then build the other screens. All data is invented and nothing is saved.
 
 ## Commands
 
@@ -23,6 +23,10 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 ## Structure
 
 - `src/pages/`: one component per screen
+- `src/features/`: parts of a screen
+- `src/components/`: shared parts, such as the navigation
+- `src/lib/`: money, date and total calculations, with tests
+- `src/demo/`: invented data, replaced in Phase 3
 - `src/App.tsx`: routes. Use hash routing, because GitHub Pages has no server-side routing
 - `src/index.css`: Tailwind and design tokens
 - `src/**/*.test.tsx`: unit and component tests
