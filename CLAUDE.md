@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. All screens use invented data kept in memory. Current phase: 2 (backend and sign-in), on the branch `phase-2-backend`. The database is live in the Supabase project `money-manager`, and sign-in and My account are built. Next: the owner tests with the two test users, then the branch is merged. Screens keep their invented data until Phase 3.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. All other screens still use invented data kept in memory. Current phase: 3 (core money features), waiting for plan approval.
 
 ## Design decisions that refine the spec
 
