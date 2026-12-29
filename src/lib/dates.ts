@@ -19,6 +19,12 @@ function formatter(options: Intl.DateTimeFormatOptions) {
 }
 
 const monthName = formatter({ month: 'long' });
+const shortMonthName = formatter({ month: 'short' });
+const mediumDate = formatter({
+  day: 'numeric',
+  month: 'short',
+  year: 'numeric',
+});
 const weekday = formatter({ weekday: 'long' });
 const shortDate = formatter({
   weekday: 'short',
@@ -79,3 +85,14 @@ export const formatMonthName = (month: Month) =>
 export const formatWeekday = (date: IsoDate) => weekday.format(toUtc(date));
 export const formatShortDate = (date: IsoDate) => shortDate.format(toUtc(date));
 export const formatLongDate = (date: IsoDate) => longDate.format(toUtc(date));
+export const formatShortMonth = (month: Month) =>
+  shortMonthName.format(toUtc(toIsoDate(month, 1)));
+export const formatMediumDate = (date: IsoDate) =>
+  mediumDate.format(toUtc(date));
+
+/** "21 – 27 Dec 2026" within one month, otherwise both dates in full. */
+export function formatRange(from: IsoDate, to: IsoDate): string {
+  return from.slice(0, 7) === to.slice(0, 7)
+    ? `${dayOf(from)} – ${formatMediumDate(to)}`
+    : `${formatMediumDate(from)} – ${formatMediumDate(to)}`;
+}

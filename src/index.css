@@ -7,6 +7,7 @@
   --color-track: light-dark(#f0f4f3, #1f2a28);
   --color-thumb: light-dark(#ffffff, #3a4b47);
   --color-line: light-dark(#e3eae8, #2a3633);
+  --color-control: light-dark(#7f8f8b, #6d7f7a);
 
   --color-ink: light-dark(#14201e, #e9f0ee);
   --color-ink-muted: light-dark(#51605c, #a2b1ad);
@@ -22,6 +23,12 @@
 
   --color-income: light-dark(#146647, #74d3a4);
   --color-expense: light-dark(#a23a2a, #f0a08f);
+
+  --color-cat-blue: light-dark(#1d5fa8, #8fbdf0);
+  --color-cat-violet: light-dark(#6b4bb8, #bda6f2);
+  --color-cat-rose: light-dark(#a83265, #f09abd);
+  --color-cat-amber: light-dark(#8f5200, #e8b266);
+  --color-cat-slate: light-dark(#4a5a66, #aebcc6);
 }
 
 /* Light is the default, whatever the device uses. Dark is opt-in. */
@@ -33,6 +40,10 @@
   color-scheme: dark;
 }
 
+:root[data-theme='system'] {
+  color-scheme: light dark;
+}
+
 body {
   background-color: var(--color-surface);
   color: var(--color-ink);
@@ -42,7 +53,34 @@ button {
   cursor: pointer;
 }
 
+/* iPhone ignores the height of a select unless its own look is removed. */
+select {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237f8f8b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-position: right 0.6rem center;
+  background-repeat: no-repeat;
+  background-size: 1.25rem;
+  text-overflow: ellipsis;
+}
+
+/* Centers the date in its box on iPhone. */
+input[type='date'] {
+  appearance: none;
+  display: flex;
+  align-items: center;
+}
+
+input::-webkit-date-and-time-value {
+  text-align: left;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-brand);
   outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+  }
 }

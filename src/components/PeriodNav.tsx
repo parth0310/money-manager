@@ -4,7 +4,7 @@ interface PeriodNavProps {
   title: string;
   /** Shown after the title in a lighter style. */
   year?: number;
-  unit: 'day' | 'month' | 'year';
+  unit: 'day' | 'week' | 'month' | 'year' | 'range';
   onStep: (direction: -1 | 1) => void;
 }
 
@@ -13,7 +13,7 @@ const buttonClass =
 
 export function PeriodNav({ title, year, unit, onStep }: PeriodNavProps) {
   return (
-    <div className="flex items-center justify-between lg:justify-start lg:gap-2">
+    <div className="flex min-w-0 flex-1 items-center justify-between lg:justify-start lg:gap-2">
       <button
         type="button"
         aria-label={`Previous ${unit}`}
@@ -26,7 +26,7 @@ export function PeriodNav({ title, year, unit, onStep }: PeriodNavProps) {
       </button>
       <h2
         aria-live="polite"
-        className="text-xl font-bold tracking-tight lg:min-w-60 lg:text-center lg:text-2xl"
+        className="text-center text-lg font-bold tracking-tight min-[360px]:text-xl lg:min-w-60 lg:text-center lg:text-2xl"
       >
         {title}
         {year !== undefined && (

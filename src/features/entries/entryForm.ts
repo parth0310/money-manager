@@ -1,0 +1,80 @@
+import { z } from 'zod';
+import type { Entry } from '../../lib/entries';
+import { parseEuro, toAmountInput } from '../../lib/money';
+
+export const entrySchema = z
+  .object({
+    type: z.enum(['expense', 'income', 'transfer']),
+    amount: z.string().superRefine((value, context) => {
+      const cents = parseEuro(value);
+      if (cents === null) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Enter an amount, for example 12,50',
+        });
+      } else if (cents === 0) {
+        context.addIssue({
+          code: 'custom',
+          message: 'The amount must be more than 0',
+        });
+      }
+    }),
+    date: z.iso.date('Choose a date'),
+    categoryId: z.string(),
+    accountId: z.string().min(1, 'Choose an account'),
+    toAccountId: z.string(),
+    title: z.string().trim().max(80, 'Use 80 characters or fewer'),
+    note: z.string().trim().max(500, 'Use 500 characters or fewer'),
+  })
+  .superRefine((values, context) => {
+    if (values.type !== 'transfer') {
+      if (!values.categoryId) {
+        context.addIssue({
+          code: 'custom',
+          path: ['categoryId'],
+          message: 'Choose a category',
+        });
+      }
+    } else if (!values.toAccountId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['toAccountId'],
+        message: 'Choose an account',
+      });
+    } else if (values.toAccountId === values.accountId) {
+      context.addIssue({
+        code: 'custom',
+        path: ['toAccountId'],
+        message: 'Choose a different account from the one above',
+      });
+    }
+  });
+
+export type EntryFormValues = z.infer<typeof entrySchema>;
+
+export function toFormValues(entry: Entry): EntryFormValues {
+  return {
+    type: entry.type,
+    amount: toAmountInput(entry.amountCents),
+    date: entry.date,
+    categoryId: entry.type === 'transfer' ? '' : entry.categoryId,
+    accountId: entry.accountId,
+    toAccountId: entry.type === 'transfer' ? entry.toAccountId : '',
+    title: entry.title,
+    note: entry.note,
+  };
+}
+
+export function toEntry(id: string, values: EntryFormValues): Entry {
+  const base = {
+    id,
+    amountCents: parseEuro(values.amount) ?? 0,
+    date: values.date,
+    accountId: values.accountId,
+    title: values.title,
+    note: values.note,
+  };
+  return values.type === 'transfer'
+    ? { ...base, type: values.type, toAccountId: values.toAccountId }
+    : { ...base, type: values.type, categoryId: values.categoryId };
+}

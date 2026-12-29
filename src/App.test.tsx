@@ -6,14 +6,23 @@ import { App } from './App';
 test.each([
   ['/', 'Transactions'],
   ['/unknown-page', 'Transactions'],
-  ['/stats', 'Stats'],
+  ['/search', 'Search'],
   ['/entry/new', 'Add entry'],
-])('%s shows the %s screen', (path, name) => {
+  ['/entry/missing', 'Edit entry'],
+  ['/stats', 'Stats'],
+  ['/stats/groceries', 'Groceries'],
+  ['/accounts', 'Accounts'],
+  ['/accounts/card', 'Card'],
+  ['/more', 'More'],
+  ['/more/categories/gym', 'Edit category'],
+])('%s shows the %s screen', async (path, name) => {
   render(
     <MemoryRouter initialEntries={[path]}>
       <App />
     </MemoryRouter>,
   );
 
-  expect(screen.getByRole('heading', { level: 1, name })).toBeInTheDocument();
+  expect(
+    await screen.findByRole('heading', { level: 1, name }, { timeout: 5000 }),
+  ).toBeInTheDocument();
 });

@@ -1,22 +1,78 @@
+import { lazy } from 'react';
 import { Navigate, Route, Routes } from 'react-router';
 import { AppShell } from './components/AppShell';
-import { ComingNextPage } from './pages/ComingNextPage';
+import { ToastProvider } from './components/Toast';
+import { DemoProvider } from './demo/store';
 import { TransactionsPage } from './pages/TransactionsPage';
+
+// Every screen except the first one is loaded only when it is opened.
+const EntryPage = lazy(async () => ({
+  default: (await import('./pages/EntryPage')).EntryPage,
+}));
+const SearchPage = lazy(async () => ({
+  default: (await import('./pages/SearchPage')).SearchPage,
+}));
+const StatsPage = lazy(async () => ({
+  default: (await import('./pages/StatsPage')).StatsPage,
+}));
+const CategoryStatsPage = lazy(async () => ({
+  default: (await import('./pages/CategoryStatsPage')).CategoryStatsPage,
+}));
+const AccountsPage = lazy(async () => ({
+  default: (await import('./pages/AccountsPage')).AccountsPage,
+}));
+const AccountPage = lazy(async () => ({
+  default: (await import('./pages/AccountPage')).AccountPage,
+}));
+const AccountFormPage = lazy(async () => ({
+  default: (await import('./pages/AccountFormPage')).AccountFormPage,
+}));
+const MorePage = lazy(async () => ({
+  default: (await import('./pages/MorePage')).MorePage,
+}));
+const CategoriesPage = lazy(async () => ({
+  default: (await import('./pages/CategoriesPage')).CategoriesPage,
+}));
+const CategoryFormPage = lazy(async () => ({
+  default: (await import('./pages/CategoryFormPage')).CategoryFormPage,
+}));
+const ExportPage = lazy(async () => ({
+  default: (await import('./pages/ExportPage')).ExportPage,
+}));
+const BackupPage = lazy(async () => ({
+  default: (await import('./pages/BackupPage')).BackupPage,
+}));
+const StatesPage = lazy(async () => ({
+  default: (await import('./pages/StatesPage')).StatesPage,
+}));
 
 export function App() {
   return (
-    <Routes>
-      <Route element={<AppShell />}>
-        <Route index element={<TransactionsPage />} />
-        <Route path="stats" element={<ComingNextPage title="Stats" />} />
-        <Route path="accounts" element={<ComingNextPage title="Accounts" />} />
-        <Route path="more" element={<ComingNextPage title="More" />} />
-        <Route
-          path="entry/new"
-          element={<ComingNextPage title="Add entry" />}
-        />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <DemoProvider>
+      <ToastProvider>
+        <Routes>
+          <Route element={<AppShell />}>
+            <Route index element={<TransactionsPage />} />
+            <Route path="search" element={<SearchPage />} />
+            <Route path="entry/new" element={<EntryPage />} />
+            <Route path="entry/:id" element={<EntryPage />} />
+            <Route path="stats" element={<StatsPage />} />
+            <Route path="stats/:categoryId" element={<CategoryStatsPage />} />
+            <Route path="accounts" element={<AccountsPage />} />
+            <Route path="accounts/new" element={<AccountFormPage />} />
+            <Route path="accounts/:id" element={<AccountPage />} />
+            <Route path="accounts/:id/edit" element={<AccountFormPage />} />
+            <Route path="more" element={<MorePage />} />
+            <Route path="more/categories" element={<CategoriesPage />} />
+            <Route path="more/categories/new" element={<CategoryFormPage />} />
+            <Route path="more/categories/:id" element={<CategoryFormPage />} />
+            <Route path="more/export" element={<ExportPage />} />
+            <Route path="more/backup" element={<BackupPage />} />
+            <Route path="more/states" element={<StatesPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </ToastProvider>
+    </DemoProvider>
   );
 }

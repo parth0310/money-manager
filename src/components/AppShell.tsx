@@ -5,8 +5,17 @@ import {
   ReceiptText,
   Wallet,
 } from 'lucide-react';
-import { Link, NavLink, Outlet } from 'react-router';
+import { Suspense, useEffect } from 'react';
+import {
+  Link,
+  NavigationType,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigationType,
+} from 'react-router';
 import { Logo } from './Logo';
+import { LoadingState } from './states';
 
 const TABS = [
   { to: '/', label: 'Transactions', icon: ReceiptText },
@@ -17,6 +26,14 @@ const TABS = [
 
 /** Bottom tab bar on phones, sidebar from the lg size up. */
 export function AppShell() {
+  const { pathname } = useLocation();
+  const navigationType = useNavigationType();
+
+  // New screens start at the top. Going back keeps the old position.
+  useEffect(() => {
+    if (navigationType !== NavigationType.Pop) window.scrollTo(0, 0);
+  }, [pathname, navigationType]);
+
   return (
     <div className="lg:flex">
       <header className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-t-0 lg:border-r lg:p-5">
@@ -36,7 +53,7 @@ export function AppShell() {
               <li key={to}>
                 <NavLink
                   to={to}
-                  end
+                  end={to === '/'}
                   className="flex min-h-14 flex-col items-center justify-center gap-1 text-xs font-medium text-ink-muted hover:text-ink aria-[current=page]:font-semibold aria-[current=page]:text-brand lg:min-h-11 lg:flex-row lg:justify-start lg:gap-3 lg:rounded-xl lg:px-3 lg:text-base lg:aria-[current=page]:bg-brand-soft"
                 >
                   <Icon aria-hidden size={22} strokeWidth={1.75} />
@@ -49,7 +66,9 @@ export function AppShell() {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:px-10 lg:py-6">
-        <Outlet />
+        <Suspense fallback={<LoadingState />}>
+          <Outlet />
+        </Suspense>
       </main>
     </div>
   );

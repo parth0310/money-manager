@@ -11,12 +11,16 @@ Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` i
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design). Step 1, the look of the Transactions screen, is waiting for approval. Then build the other screens. All data is invented and nothing is saved.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design). All screens are built with invented data and wait for approval. Nothing is saved: reloading resets everything.
 
 ## Design decisions that refine the spec
 
 - White, light theme by default, even when the device is in dark mode. Dark stays available through `data-theme="dark"` on `<html>`, to be switched in More.
 - Transactions views are Daily (one day), Monthly (entries grouped by day, the default), Yearly (what each month added) and Calendar. Each shows a summary for its own period, with the total largest.
+
+- Typed amounts: a dot followed by exactly three digits means thousands (`1.234` is 1234 €). Unclear input such as `1,234` is rejected, never guessed.
+- A negative starting balance is chosen with "Money I owe", because the iPhone number keypad has no minus key.
+- Search covers all entries, not only the month on screen.
 
 ## Commands
 
@@ -31,7 +35,7 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - `src/features/`: parts of a screen
 - `src/components/`: shared parts, such as the navigation
 - `src/lib/`: money, date and total calculations, with tests
-- `src/demo/`: invented data, replaced in Phase 3
+- `src/demo/`: invented data kept in memory (`store.tsx`), replaced in Phase 3
 - `src/App.tsx`: routes. Use hash routing, because GitHub Pages has no server-side routing
 - `src/index.css`: Tailwind and design tokens
 - `src/**/*.test.tsx`: unit and component tests

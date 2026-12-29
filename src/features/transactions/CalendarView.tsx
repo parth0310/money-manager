@@ -10,7 +10,7 @@ import {
 } from '../../lib/dates';
 import { groupByDay, sumEntries, type Entry } from '../../lib/entries';
 import { formatCompactEuro, formatEuro } from '../../lib/money';
-import { DayEntries } from './DayEntries';
+import { DayEntries } from '../entries/DayEntries';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 

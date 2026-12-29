@@ -1,10 +1,13 @@
-import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+import { expectToBeAccessible, expectToFitSmallPhone } from './helpers';
 
 const VIEWS = ['Daily', 'Monthly', 'Yearly', 'Calendar'];
 
-const showView = (page: Page, name: string) =>
-  page.getByRole('button', { name, exact: true }).click();
+async function showView(page: Page, name: string) {
+  const button = page.getByRole('button', { name, exact: true });
+  await button.click();
+  await expect(button).toHaveAttribute('aria-pressed', 'true');
+}
 
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime('2026-12-29T12:00:00Z');
@@ -73,43 +76,13 @@ test('opens the entries of a calendar day', async ({ page }) => {
   ).toHaveCount(2);
 });
 
-test('fits a 320 px wide screen with large enough buttons', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 320, height: 568 });
-  await page.goto('./');
-
-  for (const view of VIEWS) {
-    await showView(page, view);
-    const contentWidth = await page.evaluate(
-      () => document.documentElement.scrollWidth,
-    );
-    expect(contentWidth, view).toBeLessThanOrEqual(320);
-
-    for (const target of await page
-      .locator('a:visible, button:visible')
-      .all()) {
-      const box = await target.boundingBox();
-      const name = `${view}: ${await target.innerText()}`;
-      expect(box?.width, name).toBeGreaterThanOrEqual(44);
-      expect(box?.height, name).toBeGreaterThanOrEqual(44);
-    }
-  }
-});
-
-for (const colorScheme of ['light', 'dark'] as const) {
-  test(`meets WCAG AA in ${colorScheme} mode`, async ({ page }) => {
+for (const view of VIEWS) {
+  test(`${view} fits 320 px and is accessible`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
     await page.goto('./');
-    await page.evaluate((theme) => {
-      document.documentElement.dataset.theme = theme;
-    }, colorScheme);
-
-    for (const view of VIEWS) {
-      await showView(page, view);
-      const { violations } = await new AxeBuilder({ page })
-        .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
-        .analyze();
-      expect(violations, view).toEqual([]);
-    }
+    await showView(page, view);
+    await expectToFitSmallPhone(page, view);
+    await expectToBeAccessible(page, 'light', view);
+    await expectToBeAccessible(page, 'dark', view);
   });
 }
