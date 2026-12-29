@@ -2,8 +2,6 @@ name: Check and deploy
 
 on:
   push:
-    branches: [main]
-  pull_request:
 
 permissions:
   contents: read
@@ -48,9 +46,24 @@ jobs:
           path: playwright-report
           retention-days: 7
 
+  # Builds a fresh Supabase database and proves the privacy rules on it.
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npx supabase db start
+      - run: npx supabase db lint --schema public --fail-on warning
+      - run: npx supabase test db
+
   # Runs only on main, and only if every check above passed.
   deploy:
-    needs: [checks, e2e]
+    needs: [checks, e2e, database]
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10

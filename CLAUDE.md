@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. All screens use invented data kept in memory. Current phase: 2 (backend and sign-in), waiting for plan approval.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. All screens use invented data kept in memory. Current phase: 2 (backend and sign-in), on the branch `phase-2-backend`. The database and its tests are written. Next: the owner creates the Supabase project, then sign-in is built. Screens keep their invented data until Phase 3.
 
 ## Design decisions that refine the spec
 
@@ -41,7 +41,9 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - `src/index.css`: Tailwind and design tokens
 - `src/**/*.test.tsx`: unit and component tests
 - `e2e/`: Playwright tests, run on iPhone (WebKit) and desktop (Chromium)
-- `.github/workflows/ci.yml`: runs all checks, then deploys `main` to GitHub Pages
+- `supabase/migrations/`: the database, changed only by adding new files
+- `supabase/tests/`: database tests (pgTAP). They need Docker, so they run on GitHub, not on this Mac
+- `.github/workflows/ci.yml`: runs all checks on every branch, then deploys `main` to GitHub Pages
 
 The Vite `base` must match the GitHub repository name (`money-manager`).
 
@@ -49,6 +51,13 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 
 - TypeScript stays on 6.0 until typescript-eslint supports 7.
 - jsdom stays on 29 until local Node is at least 24.15.
+
+## Database rules
+
+- Every new table needs `user_id`, Row Level Security, a policy and explicit grants to `authenticated` only. `privacy.test.sql` fails if a table is unprotected.
+- Links between tables include `user_id`, so nobody can use another person's rows.
+- A user without a `settings` row has not finished the first sign-in. `set_up_user()` creates the row and the starter data.
+- `delete_my_user()` works only within 5 minutes of entering the password.
 
 ## Money rules
 
