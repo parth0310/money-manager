@@ -2,7 +2,7 @@
 
 ## 1. Goal and how to work with me
 
-Build a responsive, installable web app (PWA) for tracking my personal money. I use it mainly on an iPhone, and sometimes on a Mac. There is one user: me.
+Build a responsive, installable web app (PWA) for tracking my personal money. I use it mainly on an iPhone, and sometimes on a Mac. It supports several users. Each person signs in and sees only their own private data. I am the owner and decide who gets an account.
 
 I am a beginner and want to learn while we build.
 
@@ -80,7 +80,7 @@ Starter income categories: Salary, Refund, Gift, Other.
 - Export, backup and restore
 - Theme: light, dark or system
 - Phase 6: Splitwise connection
-- Sign out
+- My account: name, change password, sign out on this device, sign out on all devices, delete my account and data
 
 ## 4. Data model
 
@@ -108,7 +108,14 @@ Use UUID primary keys, plus `user_id`, `created_at` and `updated_at` on every ta
 ## 5. Security and privacy
 
 - Sign in with email and password using Supabase Auth. Do not use magic links, because on an iPhone they open in Safari instead of the installed app.
-- After my account exists, public sign-up must be switched off.
+- **Accounts are by invitation only.** Public sign-up is switched off. For now, I create accounts in the Supabase dashboard as already confirmed users, with a temporary password that I give to the person privately
+- On first sign-in, require a new password and create that user's own starter accounts, categories and settings
+- Keep users signed in until they sign out. If a session expires, show the sign-in screen and return them to where they were
+- Signing out clears all cached financial data from the device, so the next person on that device cannot see it
+- Show the same general message for a wrong email and a wrong password
+- Users cannot see, share or search for each other's data. Shared household accounts are out of scope
+- Password reset by email needs a custom SMTP service, because Supabase's built-in email reaches only project team members. Until one is set up, do not show "Forgot password", and document a safe way for me to reset a password. Ask me before adding an email service
+- Do not open public sign-up without asking me. It would first need email confirmation, bot protection and a privacy policy
 - Enable Row Level Security on **every** table, so a user can only access their own rows. Write tests that prove this.
 - Only the Supabase project URL and publishable key may appear in the frontend. Service keys and Splitwise keys must exist only as Edge Function secrets.
 - Add `.env*` to `.gitignore` before the first commit and provide `.env.example` with empty values.
@@ -134,7 +141,12 @@ Use UUID primary keys, plus `user_id`, `created_at` and `updated_at` on every ta
 
 **PWA and offline**
 - Manifest, icons, standalone display and an update prompt
-- Without internet, the app opens and shows recently loaded data as read-only, with a clear message. Offline editing is out of scope
+- Without internet, a signed-in user can open the app and see recently loaded data as read-only. Offline editing is out of scope
+- **Connection check:** do not rely only on the browser's online status. Also treat failed or timed-out requests to Supabase as a connection problem
+- Show different messages for "You are offline", "The server is not responding" and "Please sign in again"
+- While offline, show a small banner with the time of the last update and disable saving, editing and deleting
+- When the connection returns, refresh the data automatically and remove the banner
+- If the connection drops while saving, keep the form contents and offer Retry. A retry must never create a duplicate entry
 
 **Code**
 - Small components, with business logic in separate, tested functions
@@ -145,7 +157,7 @@ Use UUID primary keys, plus `user_id`, `created_at` and `updated_at` on every ta
 **Tests**
 - Unit tests: money parsing and formatting, balances, transfers, totals, month start day, percentages
 - Database tests: Row Level Security and constraints
-- End-to-end tests: sign in, add, edit, delete and undo, transfer, export
+- End-to-end tests: sign in, sign out, switching between two users, losing and regaining the connection, add, edit, delete and undo, transfer, export
 - GitHub Actions runs linting, type checks, tests and a build, and deploys only if they all pass
 
 ## 7. Export, backup and restore
@@ -164,6 +176,7 @@ Splitwise is the source and data flows **one way, from Splitwise into my app**. 
 
 **Connection**
 - A Supabase Edge Function calls the official Splitwise API using my personal API key, stored as a secret. The frontend never sees the key
+- This key gives access to **my** Splitwise data only, so the feature is visible and usable only for my account. Check this on the server too. Other users would each need to connect their own Splitwise account through OAuth, which is out of scope for now
 - The function accepts requests only from my signed-in account or the scheduled job
 - Read the current documentation at https://dev.splitwise.com before coding
 
@@ -203,15 +216,15 @@ Build clickable versions of all four tabs and the entry form with invented data,
 *Done when:* I approve the design.
 
 **Phase 2: Backend and sign-in**
-Create the Supabase project with me. Add migrations, Row Level Security, starter data and sign-in.
-*Done when:* I can sign in, and tests prove that other users cannot read my data.
+Create the Supabase project with me. Add migrations, Row Level Security, starter data, sign-in, sign-out, sessions and account settings.
+*Done when:* two test users can sign in and out, and tests prove that neither can read or change the other's data.
 
 **Phase 3: Core app**
 Create, read, update and delete for transactions, transfers, accounts and categories. Add the Daily, Calendar and Monthly views, search, filters, Stats, Accounts and month start day.
 *Done when:* all money rules pass their tests, and my data appears on both my iPhone and my Mac.
 
 **Phase 4: Export, backup and PWA**
-Excel, CSV, sharing, backup, restore, installation and offline reading.
+Excel, CSV, sharing, backup, restore, installation, offline reading and the connection check.
 *Done when:* I can email myself an Excel file from my iPhone and restore a backup.
 
 **Phase 5: Everyday extras**

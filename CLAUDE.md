@@ -1,6 +1,6 @@
 # Pfennig (repository: money-manager)
 
-Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` is the full specification: read the relevant section before starting a phase.
+Personal money tracking PWA, mainly used on an iPhone. It supports several invited users, and each sees only their own data. The person building it is the owner and decides who gets an account. `BUILD_SPEC.md` is the full specification: read the relevant section before starting a phase.
 
 ## How to work
 
@@ -21,6 +21,7 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - Typed amounts: a dot followed by exactly three digits means thousands (`1.234` is 1234 €). Unclear input such as `1,234` is rejected, never guessed.
 - A negative starting balance is chosen with "Money I owe", because the iPhone number keypad has no minus key.
 - Search covers all entries, not only the month on screen.
+- These approved decisions win where section 3.1 of the spec still describes the older Daily and Monthly views.
 
 ## Commands
 
@@ -61,6 +62,11 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 
 ## Security
 
+- Accounts are by invitation only. Public sign-up stays off, and there is no "Forgot password" until an email service is set up. Ask before adding either.
+- First sign-in requires a new password, then creates that user's own starter data.
+- Signing out clears all cached financial data from the device.
+- A wrong email and a wrong password show the same message.
+- Splitwise (phase 6) is for the owner's account only, checked on the server too.
 - The repository is public. Never commit real financial data, exports, backups, screenshots or secrets. Use invented data.
 - Only the Supabase URL and publishable key may appear in the frontend. All other keys are Edge Function secrets.
 - Row Level Security on every table, proven by tests. Schema changes only through SQL migration files.
