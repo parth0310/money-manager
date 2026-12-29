@@ -11,7 +11,7 @@ Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` i
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Current phase: 0 (setup).
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design), waiting for plan approval.
 
 ## Commands
 
