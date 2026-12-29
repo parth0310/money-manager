@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest';
-import { addMonths, daysInMonth, todayInBerlin, weekdayIndex } from './dates';
+import {
+  addDays,
+  addMonths,
+  daysInMonth,
+  shiftMonths,
+  todayInBerlin,
+  weekdayIndex,
+} from './dates';
 import { groupByDay, sumEntries, type Entry } from './entries';
 import { formatCompactEuro, formatEuro, formatSignedEuro } from './money';
 
@@ -75,4 +82,11 @@ test('handles year ends, leap years and weeks starting on Monday', () => {
   expect(daysInMonth({ year: 2028, month: 2 })).toBe(29);
   expect(weekdayIndex('2026-12-28')).toBe(0);
   expect(weekdayIndex('2026-12-27')).toBe(6);
+});
+
+test('steps by day and month without skipping short months', () => {
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  expect(addDays('2026-03-01', -1)).toBe('2026-02-28');
+  expect(shiftMonths('2026-01-31', 1)).toBe('2026-02-28');
+  expect(shiftMonths('2028-02-29', 12)).toBe('2029-02-28');
 });

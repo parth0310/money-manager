@@ -36,35 +36,42 @@ function EntryRow({ entry }: { entry: Entry }) {
   );
 }
 
-export function DayEntries({ day }: { day: DayGroup }) {
+interface DayEntriesProps {
+  day: DayGroup;
+  showHeading?: boolean;
+}
+
+export function DayEntries({ day, showHeading = true }: DayEntriesProps) {
   const { income, expenses } = sumEntries(day.entries);
 
   return (
     <section aria-label={formatLongDate(day.date)}>
-      <div className="flex items-baseline gap-2 px-1 pb-2">
-        <h3 className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold tabular-nums">
-            {dayOf(day.date)}
-          </span>{' '}
-          <span className="text-sm text-ink-muted">
-            {formatWeekday(day.date)}
-          </span>
-        </h3>
-        <p className="ml-auto flex flex-wrap justify-end gap-x-3 text-sm tabular-nums">
-          {income > 0 && (
-            <span className="text-income">
-              <span className="sr-only">Income </span>
-              {formatSignedEuro(income)}
+      {showHeading && (
+        <div className="flex items-baseline gap-2 px-1 pb-2">
+          <h3 className="flex items-baseline gap-2">
+            <span className="text-2xl font-bold tabular-nums">
+              {dayOf(day.date)}
+            </span>{' '}
+            <span className="text-sm text-ink-muted">
+              {formatWeekday(day.date)}
             </span>
-          )}
-          {expenses > 0 && (
-            <span className="text-expense">
-              <span className="sr-only">Expenses </span>
-              {formatSignedEuro(-expenses)}
-            </span>
-          )}
-        </p>
-      </div>
+          </h3>
+          <p className="ml-auto flex flex-wrap justify-end gap-x-3 text-sm tabular-nums">
+            {income > 0 && (
+              <span className="text-income">
+                <span className="sr-only">Income </span>
+                {formatSignedEuro(income)}
+              </span>
+            )}
+            {expenses > 0 && (
+              <span className="text-expense">
+                <span className="sr-only">Expenses </span>
+                {formatSignedEuro(-expenses)}
+              </span>
+            )}
+          </p>
+        </div>
+      )}
       <ul className="divide-y divide-line rounded-2xl border border-line bg-card">
         {day.entries.map((entry) => (
           <EntryRow key={entry.id} entry={entry} />

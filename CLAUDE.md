@@ -13,6 +13,11 @@ Personal money tracking PWA for one user, mainly on an iPhone. `BUILD_SPEC.md` i
 
 Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Current phase: 1 (design). Step 1, the look of the Transactions screen, is waiting for approval. Then build the other screens. All data is invented and nothing is saved.
 
+## Design decisions that refine the spec
+
+- White, light theme by default, even when the device is in dark mode. Dark stays available through `data-theme="dark"` on `<html>`, to be switched in More.
+- Transactions views are Daily (one day), Monthly (entries grouped by day, the default), Yearly (what each month added) and Calendar. Each shows a summary for its own period, with the total largest.
+
 ## Commands
 
 - `npm run dev`: local app at http://localhost:5173/money-manager/

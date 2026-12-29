@@ -1,4 +1,4 @@
-export const VIEWS = ['Daily', 'Calendar', 'Monthly'] as const;
+export const VIEWS = ['Daily', 'Monthly', 'Yearly', 'Calendar'] as const;
 export type View = (typeof VIEWS)[number];
 
 interface ViewSwitchProps {
@@ -11,7 +11,7 @@ export function ViewSwitch({ value, onChange }: ViewSwitchProps) {
     <div
       role="group"
       aria-label="View"
-      className="grid grid-cols-3 rounded-xl bg-track p-1 lg:w-80"
+      className="grid grid-cols-4 rounded-xl bg-track p-1 lg:w-96"
     >
       {VIEWS.map((view) => (
         <button

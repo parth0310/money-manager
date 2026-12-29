@@ -20,6 +20,11 @@ function formatter(options: Intl.DateTimeFormatOptions) {
 
 const monthName = formatter({ month: 'long' });
 const weekday = formatter({ weekday: 'long' });
+const shortDate = formatter({
+  weekday: 'short',
+  day: 'numeric',
+  month: 'short',
+});
 const longDate = formatter({ weekday: 'long', day: 'numeric', month: 'long' });
 
 const toUtc = (date: IsoDate) => new Date(`${date}T00:00:00Z`);
@@ -53,6 +58,18 @@ export function addMonths({ year, month }: Month, count: number): Month {
 export const daysInMonth = ({ year, month }: Month) =>
   new Date(Date.UTC(year, month, 0)).getUTCDate();
 
+export function addDays(date: IsoDate, count: number): IsoDate {
+  const result = toUtc(date);
+  result.setUTCDate(result.getUTCDate() + count);
+  return result.toISOString().slice(0, 10);
+}
+
+/** Moves by whole months. 31 January plus one month is the last of February. */
+export function shiftMonths(date: IsoDate, count: number): IsoDate {
+  const month = addMonths(monthOf(date), count);
+  return toIsoDate(month, Math.min(dayOf(date), daysInMonth(month)));
+}
+
 /** Monday is 0 and Sunday is 6. */
 export const weekdayIndex = (date: IsoDate) =>
   (toUtc(date).getUTCDay() + 6) % 7;
@@ -60,4 +77,5 @@ export const weekdayIndex = (date: IsoDate) =>
 export const formatMonthName = (month: Month) =>
   monthName.format(toUtc(toIsoDate(month, 1)));
 export const formatWeekday = (date: IsoDate) => weekday.format(toUtc(date));
+export const formatShortDate = (date: IsoDate) => shortDate.format(toUtc(date));
 export const formatLongDate = (date: IsoDate) => longDate.format(toUtc(date));

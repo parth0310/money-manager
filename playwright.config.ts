@@ -5,6 +5,7 @@ const url = 'http://localhost:4173/money-manager/';
 // Tests run against the production build, exactly as it will be deployed.
 export default defineConfig({
   testDir: './e2e',
+  timeout: 15_000,
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

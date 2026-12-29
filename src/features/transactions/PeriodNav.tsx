@@ -2,8 +2,9 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 interface PeriodNavProps {
   title: string;
-  year: number | null;
-  unit: 'month' | 'year';
+  /** Shown after the title in a lighter style. */
+  year?: number;
+  unit: 'day' | 'month' | 'year';
   onStep: (direction: -1 | 1) => void;
 }
 
@@ -25,10 +26,10 @@ export function PeriodNav({ title, year, unit, onStep }: PeriodNavProps) {
       </button>
       <h2
         aria-live="polite"
-        className="text-xl font-bold tracking-tight lg:min-w-56 lg:text-center lg:text-2xl"
+        className="text-xl font-bold tracking-tight lg:min-w-60 lg:text-center lg:text-2xl"
       >
         {title}
-        {year !== null && (
+        {year !== undefined && (
           <span className="font-normal text-ink-muted"> {year}</span>
         )}
       </h2>

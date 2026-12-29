@@ -1,7 +1,7 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-const VIEWS = ['Daily', 'Calendar', 'Monthly'];
+const VIEWS = ['Daily', 'Monthly', 'Yearly', 'Calendar'];
 
 const showView = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true }).click();
@@ -31,10 +31,37 @@ test('moves between months and years', async ({ page }) => {
   ).toBeVisible();
   await expect(page.getByText('No entries this month')).toBeVisible();
 
-  await showView(page, 'Monthly');
+  await showView(page, 'Yearly');
   await page.getByRole('button', { name: 'Previous year' }).click();
   await page.getByRole('button', { name: /^March/ }).click();
   await expect(page.getByRole('heading', { name: 'March 2026' })).toBeVisible();
+});
+
+test('shows a summary for the day, the month and the year', async ({
+  page,
+}) => {
+  await page.goto('./');
+  await expect(page.getByText('Total December')).toBeVisible();
+
+  await showView(page, 'Daily');
+  await expect(page.getByText('Total today')).toBeVisible();
+  await expect(page.getByText('Coffee and cake')).toBeVisible();
+  await page.getByRole('button', { name: 'Previous day' }).click();
+  await expect(page.getByRole('heading', { name: /28 Dec/ })).toBeVisible();
+  await expect(page.getByText('Coffee and cake')).toBeHidden();
+
+  await showView(page, 'Yearly');
+  await expect(page.getByText('Total 2026')).toBeVisible();
+  await expect(page.getByRole('main').getByRole('listitem')).toHaveCount(12);
+});
+
+test('stays light when the device uses dark mode', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await page.goto('./');
+  await expect(page.locator('body')).toHaveCSS(
+    'background-color',
+    'rgb(255, 255, 255)',
+  );
 });
 
 test('opens the entries of a calendar day', async ({ page }) => {
@@ -72,8 +99,10 @@ test('fits a 320 px wide screen with large enough buttons', async ({
 
 for (const colorScheme of ['light', 'dark'] as const) {
   test(`meets WCAG AA in ${colorScheme} mode`, async ({ page }) => {
-    await page.emulateMedia({ colorScheme });
     await page.goto('./');
+    await page.evaluate((theme) => {
+      document.documentElement.dataset.theme = theme;
+    }, colorScheme);
 
     for (const view of VIEWS) {
       await showView(page, view);

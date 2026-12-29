@@ -2,30 +2,35 @@
 
 /* Design tokens: every color has a light and a dark value. */
 @theme {
-  --color-surface: light-dark(#f4f6f4, #0e1514);
+  --color-surface: light-dark(#ffffff, #0e1514);
   --color-card: light-dark(#ffffff, #17201e);
-  --color-track: light-dark(#e3e9e6, #1f2a28);
+  --color-track: light-dark(#f0f4f3, #1f2a28);
   --color-thumb: light-dark(#ffffff, #3a4b47);
-  --color-line: light-dark(#dde4e1, #2a3633);
+  --color-line: light-dark(#e3eae8, #2a3633);
 
   --color-ink: light-dark(#14201e, #e9f0ee);
   --color-ink-muted: light-dark(#51605c, #a2b1ad);
 
-  --color-brand: light-dark(#0f5f59, #62c9bc);
-  --color-brand-strong: light-dark(#0b4a45, #86d9ce);
-  --color-brand-soft: light-dark(#e0eeeb, #1c3834);
+  --color-brand: light-dark(#0f766e, #62c9bc);
+  --color-brand-strong: light-dark(#115e59, #86d9ce);
+  --color-brand-soft: light-dark(#e8f5f2, #1c3834);
   --color-on-brand: light-dark(#ffffff, #06211e);
 
-  --color-panel: light-dark(#0f4f4a, #14332f);
-  --color-on-panel: light-dark(#ffffff, #eef7f5);
-  --color-on-panel-muted: light-dark(#b9d8d3, #a3c4be);
+  --color-panel: light-dark(#eef8f5, #14332f);
+  --color-on-panel: light-dark(#14201e, #eef7f5);
+  --color-on-panel-muted: light-dark(#4b5e59, #a3c4be);
 
   --color-income: light-dark(#146647, #74d3a4);
   --color-expense: light-dark(#a23a2a, #f0a08f);
 }
 
+/* Light is the default, whatever the device uses. Dark is opt-in. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {

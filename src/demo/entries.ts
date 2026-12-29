@@ -56,12 +56,24 @@ const TEMPLATES: Template[] = [
   [29, 'expense', 1876, 'Groceries', 'Bakery and fruit', 'Card'],
 ];
 
+// One-off entries, so that the months of a year differ from each other.
+const ONE_OFFS: Partial<Record<number, Template>> = {
+  3: [10, 'expense', 8900, 'Activities', 'Concert tickets', 'Card'],
+  5: [10, 'expense', 64900, 'Shopping', 'New bicycle', 'Bank'],
+  6: [10, 'income', 10000, 'Gift', 'Birthday money', 'Cash'],
+  8: [10, 'expense', 168000, 'Activities', 'Summer holiday', 'Bank'],
+  11: [10, 'expense', 18900, 'Shopping', 'Winter coat', 'Card'],
+};
+
 /** The same month always gets the same entries. Future days stay empty. */
 export function getDemoEntries(month: Month, today: IsoDate): Entry[] {
   const lastDay = daysInMonth(month);
   const seed = month.year * 12 + month.month;
 
-  return TEMPLATES.flatMap((template, index): Entry[] => {
+  const oneOff = ONE_OFFS[month.month];
+  const templates = oneOff ? [...TEMPLATES, oneOff] : TEMPLATES;
+
+  return templates.flatMap((template, index): Entry[] => {
     const [day, type, cents, target, title, account] = template;
     const date = toIsoDate(month, day);
     if (day > lastDay || date > today) return [];
