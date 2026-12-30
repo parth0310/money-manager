@@ -1,4 +1,6 @@
 import {
+  Bookmark,
+  CalendarSync,
   ChevronRight,
   DatabaseBackup,
   FileSpreadsheet,
@@ -52,7 +54,7 @@ export function MorePage() {
     monthStartDay,
     setMonthStartDay,
     lastBackupAt,
-    isOffline,
+    isReadOnly,
   } = useBook();
   const { displayName, signOut } = useAuth();
   const january = rangeOfMonth(
@@ -75,6 +77,18 @@ export function MorePage() {
           icon={Shapes}
           title="Categories"
           text="Names, icons, colors and order"
+        />
+        <MenuLink
+          to="/more/repeating"
+          icon={CalendarSync}
+          title="Repeating entries"
+          text="Rent, salary and other regular entries"
+        />
+        <MenuLink
+          to="/more/bookmarks"
+          icon={Bookmark}
+          title="Bookmarks"
+          text="Templates for quick entries"
         />
         <MenuLink
           to="/more/export"
@@ -108,7 +122,7 @@ export function MorePage() {
               { value: 'system', label: 'System' },
             ]}
             value={theme}
-            disabled={isOffline}
+            disabled={isReadOnly}
             onChange={(next) => {
               runQuietly(() => setTheme(next));
             }}
@@ -126,7 +140,7 @@ export function MorePage() {
             <select
               {...field}
               value={monthStartDay}
-              disabled={isOffline}
+              disabled={isReadOnly}
               onChange={(event) => {
                 const day = Number(event.target.value);
                 runQuietly(() => setMonthStartDay(day));

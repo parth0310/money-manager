@@ -1,8 +1,6 @@
 import type { IsoDate } from './dates';
 
-interface EntryBase {
-  id: string;
-  date: IsoDate;
+interface TemplateBase {
   /** Always positive. The type decides the direction. */
   amountCents: number;
   title: string;
@@ -10,17 +8,19 @@ interface EntryBase {
   accountId: string;
 }
 
-export interface CategoryEntry extends EntryBase {
+interface CategoryTemplate extends TemplateBase {
   type: 'expense' | 'income';
   categoryId: string;
 }
 
-export interface TransferEntry extends EntryBase {
+interface TransferTemplate extends TemplateBase {
   type: 'transfer';
   toAccountId: string;
 }
 
-export type Entry = CategoryEntry | TransferEntry;
+/** An entry without a date, as used by bookmarks and repeating entries. */
+export type Template = CategoryTemplate | TransferTemplate;
+export type Entry = Template & { id: string; date: IsoDate };
 export type EntryType = Entry['type'];
 
 export interface Totals {
@@ -109,6 +109,6 @@ export function filterEntries(
   });
 }
 
-export const usesAccount = (entry: Entry, accountId: string) =>
+export const usesAccount = (entry: Template, accountId: string) =>
   entry.accountId === accountId ||
   (entry.type === 'transfer' && entry.toAccountId === accountId);

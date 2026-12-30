@@ -7,14 +7,19 @@ import { EmptyState } from '../components/states';
 import { cardClass, inputClass } from '../components/styles';
 import { Summary } from '../components/Summary';
 import { useBook } from '../data/context';
+import { BudgetView } from '../features/stats/BudgetView';
+import { YearlyView } from '../features/transactions/YearlyView';
 import { PERIODS, useStatsPeriod } from '../features/stats/useStatsPeriod';
-import { inRange, sumEntries } from '../lib/entries';
+import type { CategoryKind } from '../lib/categories';
+import { inRange, sumEntries, type Entry } from '../lib/entries';
 import { formatEuro } from '../lib/money';
-import { categoryShares } from '../lib/stats';
+import { startOfMonth } from '../lib/periods';
+import { categoryShares, monthTotals } from '../lib/stats';
 
 const KINDS = [
   { value: 'expense', label: 'Expenses' },
   { value: 'income', label: 'Income' },
+  { value: 'budget', label: 'Budget' },
 ] as const;
 
 export function StatsPage() {
@@ -23,9 +28,6 @@ export function StatsPage() {
   const { kind, range, setQuery } = stats;
 
   const entries = inRange(book.entries, range);
-  const totals = sumEntries(entries);
-  const shares = categoryShares(entries, kind);
-  const largest = shares[0]?.cents ?? 1;
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
@@ -75,9 +77,49 @@ export function StatsPage() {
         options={KINDS}
         value={kind}
         onChange={(type) => {
-          setQuery({ type });
+          setQuery(type === 'budget' ? { type, period: 'month' } : { type });
         }}
       />
+      {kind === 'budget' ? (
+        <BudgetView entries={entries} month={stats.month} query={stats.query} />
+      ) : (
+        <CategoryList entries={entries} kind={kind} query={stats.query} />
+      )}
+
+      {stats.period === 'year' && entries.length > 0 && (
+        <div className="pt-2">
+          <YearlyView
+            months={monthTotals(
+              stats.month.year,
+              book.entries,
+              book.monthStartDay,
+            ).reverse()}
+            finalLabel={`Final balance ${stats.month.year}`}
+            onOpenMonth={(month) => {
+              setQuery({
+                period: 'month',
+                date: startOfMonth(month, book.monthStartDay),
+              });
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CategoryList(props: {
+  entries: Entry[];
+  kind: CategoryKind;
+  query: string;
+}) {
+  const { entries, kind, query } = props;
+  const { categories } = useBook();
+  const totals = sumEntries(entries);
+  const shares = categoryShares(entries, kind);
+  const largest = shares[0]?.cents ?? 1;
+  return (
+    <>
       <Summary
         label={kind === 'expense' ? 'Total expenses' : 'Total income'}
         value={formatEuro(kind === 'expense' ? totals.expenses : totals.income)}
@@ -100,13 +142,11 @@ export function StatsPage() {
           </h2>
           <ul className={cardClass}>
             {shares.map(({ categoryId, cents, percent }) => {
-              const category = book.categories.find(
-                ({ id }) => id === categoryId,
-              );
+              const category = categories.find(({ id }) => id === categoryId);
               return (
                 <li key={categoryId}>
                   <Link
-                    to={`/stats/${categoryId}${stats.query}`}
+                    to={`/stats/${categoryId}${query}`}
                     className="flex items-center gap-3 px-3 py-3 -outline-offset-2 hover:bg-brand-soft sm:px-4"
                   >
                     <CategoryIcon
@@ -139,6 +179,6 @@ export function StatsPage() {
           </ul>
         </section>
       )}
-    </div>
+    </>
   );
 }

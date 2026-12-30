@@ -1,7 +1,9 @@
 import type { QueryClient } from '@tanstack/react-query';
 import type { Account } from '../lib/accounts';
 import type { Category } from '../lib/categories';
+import { putBudget, type Budget } from '../lib/budgets';
 import type { Entry } from '../lib/entries';
+import type { Bookmark, Rule, Template } from '../lib/recurring';
 import { moveWithinGroup, upsertById } from '../lib/lists';
 import type { Backup } from '../lib/backup';
 import {
@@ -26,6 +28,16 @@ const putEntry = (entries: Entry[], entry: Entry) =>
     ? upsertById(entries, entry)
     : [entry, ...entries]
   ).sort((a, b) => b.date.localeCompare(a.date));
+
+const templateColumns = (item: Template) => ({
+  type: item.type,
+  amount_cents: item.amountCents,
+  title: item.title,
+  note: item.note,
+  account_id: item.accountId,
+  category_id: item.type === 'transfer' ? null : item.categoryId,
+  to_account_id: item.type === 'transfer' ? item.toAccountId : null,
+});
 
 /**
  * Everything that changes saved data. Each action throws if it fails.
@@ -102,15 +114,8 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           check(
             await db.from('transactions').upsert({
               id: entry.id,
-              type: entry.type,
-              amount_cents: entry.amountCents,
+              ...templateColumns(entry),
               date: entry.date,
-              title: entry.title,
-              note: entry.note,
-              account_id: entry.accountId,
-              category_id: entry.type === 'transfer' ? null : entry.categoryId,
-              to_account_id:
-                entry.type === 'transfer' ? entry.toAccountId : null,
               // Also brings back an entry after Undo.
               deleted_at: null,
             }),
@@ -268,6 +273,8 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           categories: book.categories.filter(({ id }) => id !== fromId),
         }),
       );
+      // Repeating entries, bookmarks and budgets moved on the server too.
+      void client.invalidateQueries({ queryKey: BOOK_KEY });
     },
 
     /** Everything the server has now, for a backup file. */
@@ -298,6 +305,91 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
         }),
       );
       void client.invalidateQueries({ queryKey: BOOK_KEY });
+    },
+
+    saveRule: async (rule: Rule) => {
+      await save(
+        async () => {
+          check(
+            await db.from('recurring_rules').upsert({
+              id: rule.id,
+              ...templateColumns(rule),
+              frequency: rule.frequency,
+              start_date: rule.startDate,
+              next_date: rule.nextDate,
+              end_date: rule.endDate,
+              paused: rule.paused,
+            }),
+          );
+        },
+        (book) => ({
+          ...book,
+          rules: upsertById(book.rules, rule).sort((a, b) =>
+            a.nextDate.localeCompare(b.nextDate),
+          ),
+        }),
+      );
+      // One that starts today is created right away.
+      void client.invalidateQueries({ queryKey: BOOK_KEY });
+    },
+
+    /** Entries that were already created stay. */
+    deleteRule: async (id: string) => {
+      await save(
+        async () => {
+          check(await db.from('recurring_rules').delete().eq('id', id));
+        },
+        (book) => ({
+          ...book,
+          rules: book.rules.filter((rule) => rule.id !== id),
+        }),
+      );
+    },
+
+    saveBookmark: async (bookmark: Bookmark) => {
+      await save(
+        async () => {
+          check(
+            await db
+              .from('bookmarks')
+              .upsert({ id: bookmark.id, ...templateColumns(bookmark) }),
+          );
+        },
+        (book) => ({
+          ...book,
+          bookmarks: upsertById(book.bookmarks, bookmark),
+        }),
+      );
+    },
+
+    deleteBookmark: async (id: string) => {
+      await save(
+        async () => {
+          check(await db.from('bookmarks').delete().eq('id', id));
+        },
+        (book) => ({
+          ...book,
+          bookmarks: book.bookmarks.filter((item) => item.id !== id),
+        }),
+      );
+    },
+
+    saveBudget: async (budget: Budget) => {
+      await save(
+        async () => {
+          check(
+            await db.from('budgets').upsert(
+              {
+                category_id: budget.categoryId,
+                month: budget.month,
+                limit_cents: budget.limitCents,
+              },
+              { onConflict: 'user_id,category_id,month' },
+            ),
+          );
+        },
+        (book) => ({ ...book, budgets: putBudget(book.budgets, budget) }),
+      );
     },
 
     setMonthStartDay: async (monthStartDay: number) => {

@@ -6,7 +6,10 @@ import {
   type Category,
 } from '../lib/categories';
 import type { Database } from '../lib/database.types';
+import type { Budget } from '../lib/budgets';
 import type { Entry } from '../lib/entries';
+import { FREQUENCIES, type Bookmark, type Rule } from '../lib/recurring';
+import { todayInBerlin } from '../lib/dates';
 
 export type Db = SupabaseClient<Database>;
 type Tables = Database['public']['Tables'];
@@ -30,6 +33,9 @@ export interface Book {
   entries: Entry[];
   accounts: Account[];
   categories: Category[];
+  rules: Rule[];
+  bookmarks: Bookmark[];
+  budgets: Budget[];
   settings: Settings;
 }
 
@@ -70,7 +76,11 @@ const ACCOUNT_COLUMNS =
 const CATEGORY_COLUMNS =
   'id, name, kind, icon, color, sort_order, archived_at, created_at';
 const ENTRY_COLUMNS =
-  'id, type, amount_cents, date, title, note, category_id, account_id, to_account_id, source, created_at';
+  'id, type, amount_cents, date, title, note, category_id, account_id, to_account_id, source, recurring_rule_id, recurring_date, created_at';
+const TEMPLATE_COLUMNS =
+  'id, type, amount_cents, title, note, category_id, account_id, to_account_id, created_at';
+const RULE_COLUMNS =
+  'id, type, amount_cents, title, note, category_id, account_id, to_account_id, frequency, start_date, next_date, end_date, paused, created_at';
 const SETTINGS_COLUMNS =
   'display_name, month_start_day, theme, last_account_id, last_backup_at, created_at';
 
@@ -81,6 +91,12 @@ type Row<Table extends keyof Tables, Unused extends string> = Omit<
 export type AccountRow = Row<'accounts', never>;
 export type CategoryRow = Row<'categories', never>;
 export type EntryRow = Row<'transactions', 'deleted_at'>;
+export type RuleRow = Row<'recurring_rules', never>;
+export type BookmarkRow = Row<'bookmarks', never>;
+export type BudgetRow = Pick<
+  Tables['budgets']['Row'],
+  'category_id' | 'month' | 'limit_cents'
+>;
 export type SettingsRow = Row<'settings', 'id'>;
 
 /** One user's data exactly as the database has it. Also used for backups. */
@@ -89,6 +105,9 @@ export interface Rows {
   accounts: AccountRow[];
   categories: CategoryRow[];
   transactions: EntryRow[];
+  recurring_rules: RuleRow[];
+  bookmarks: BookmarkRow[];
+  budgets: BudgetRow[];
 }
 
 /**
@@ -116,7 +135,15 @@ async function fetchEntries(db: Db): Promise<EntryRow[]> {
 }
 
 export async function fetchRows(db: Db): Promise<Rows> {
-  const [transactions, accounts, categories, settings] = await Promise.all([
+  const [
+    transactions,
+    accounts,
+    categories,
+    rules,
+    bookmarks,
+    budgets,
+    settings,
+  ] = await Promise.all([
     fetchEntries(db),
     db
       .from('accounts')
@@ -130,21 +157,40 @@ export async function fetchRows(db: Db): Promise<Rows> {
       .order('sort_order')
       .order('created_at')
       .then(check),
+    db
+      .from('recurring_rules')
+      .select(RULE_COLUMNS)
+      .order('next_date')
+      .order('created_at')
+      .then(check),
+    db
+      .from('bookmarks')
+      .select(TEMPLATE_COLUMNS)
+      .order('created_at')
+      .then(check),
+    db
+      .from('budgets')
+      .select('category_id, month, limit_cents')
+      .order('month', { ascending: false })
+      .then(check),
     db.from('settings').select(SETTINGS_COLUMNS).maybeSingle().then(check),
   ]);
   return {
     transactions,
     accounts: accounts.data ?? [],
     categories: categories.data ?? [],
+    recurring_rules: rules.data ?? [],
+    bookmarks: bookmarks.data ?? [],
+    budgets: budgets.data ?? [],
     settings: settings.data,
   };
 }
 
-function toEntry(row: EntryRow): Entry {
+/** The part that entries, repeating entries and bookmarks have in common. */
+function toTemplate(row: BookmarkRow | RuleRow | EntryRow): Bookmark {
   const base = {
     id: row.id,
     amountCents: row.amount_cents,
-    date: row.date,
     title: row.title,
     note: row.note,
     accountId: row.account_id,
@@ -158,11 +204,28 @@ function toEntry(row: EntryRow): Entry {
       };
 }
 
+const toEntry = (row: EntryRow): Entry => ({
+  ...toTemplate(row),
+  date: row.date,
+});
+
+const toRule = (row: RuleRow): Rule => ({
+  ...toTemplate(row),
+  frequency: oneOf(FREQUENCIES, row.frequency, 'monthly'),
+  startDate: row.start_date,
+  nextDate: row.next_date,
+  endDate: row.end_date,
+  paused: row.paused,
+});
+
 /** Translates database rows into the shape the screens use. */
 export function toBook({
   transactions,
   accounts,
   categories,
+  recurring_rules: rules,
+  bookmarks,
+  budgets,
   settings,
 }: Rows): Book {
   return {
@@ -194,6 +257,13 @@ export function toBook({
       sortOrder: row.sort_order,
       archived: row.archived_at !== null,
     })),
+    rules: rules.map(toRule),
+    bookmarks: bookmarks.map(toTemplate),
+    budgets: budgets.map((row) => ({
+      categoryId: row.category_id,
+      month: row.month,
+      limitCents: row.limit_cents,
+    })),
     settings: {
       monthStartDay: settings?.month_start_day ?? 1,
       theme: oneOf(THEMES, settings?.theme ?? '', 'light'),
@@ -204,5 +274,20 @@ export function toBook({
   };
 }
 
-export const fetchBook = async (db: Db): Promise<Book> =>
-  toBook(await fetchRows(db));
+/**
+ * Loads everything. The server creates repeating entries every night. If that
+ * has not happened yet, for example because the project was paused, the app
+ * asks for it. Doing it twice is harmless.
+ */
+export async function fetchBook(db: Db): Promise<Book> {
+  const rows = await fetchRows(db);
+  const today = todayInBerlin();
+  const isDue = rows.recurring_rules.some(
+    ({ paused, next_date, end_date }) =>
+      !paused && next_date <= today && (!end_date || next_date <= end_date),
+  );
+  if (!isDue) return toBook(rows);
+  // If it fails, the data that is there is still correct.
+  const { error } = await db.rpc('add_due_entries');
+  return toBook(error ? rows : await fetchRows(db));
+}

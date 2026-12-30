@@ -1,7 +1,7 @@
 import type { Book } from './book';
 
 /** Raise this when the shape of Book changes, so old copies are ignored. */
-const COPY_VERSION = 1;
+const COPY_VERSION = 2;
 const DATABASE = 'pfennig-data';
 const STORE = 'copies';
 const KEY = 'book';

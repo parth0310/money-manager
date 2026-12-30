@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../features/auth/context';
-import { useIsOffline } from '../lib/online';
+import { useIsReadOnly } from '../lib/online';
 import { describeProblem, OFFLINE, SIGN_IN_AGAIN } from '../lib/problems';
 import { RequestFailed } from './book';
 
@@ -9,7 +9,7 @@ import { RequestFailed } from './book';
 export function useAction() {
   const { signOut } = useAuth();
   const showToast = useToast();
-  const isOffline = useIsOffline();
+  const isReadOnly = useIsReadOnly();
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -34,7 +34,7 @@ export function useAction() {
   return {
     isBusy,
     /** Changes are switched off while saving and without internet. */
-    isBlocked: isBusy || isOffline,
+    isBlocked: isBusy || isReadOnly,
     /** What went wrong, to be shown next to the button. */
     problem,
     /** For forms. Returns true if it worked. */

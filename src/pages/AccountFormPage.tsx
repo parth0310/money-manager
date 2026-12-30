@@ -66,7 +66,8 @@ function AccountById({ id }: { id: string | undefined }) {
 }
 
 function AccountForm({ account }: { account?: Account }) {
-  const { accounts, entries, saveAccount, deleteAccount } = useBook();
+  const { accounts, entries, rules, bookmarks, saveAccount, deleteAccount } =
+    useBook();
   const { run, runQuietly, isBusy, isBlocked, problem } = useAction();
   // Stays the same when saving is repeated, so there is never a duplicate.
   const [id] = useState(() => account?.id ?? crypto.randomUUID());
@@ -78,6 +79,10 @@ function AccountForm({ account }: { account?: Account }) {
   const hasEntries =
     account !== undefined &&
     entries.some((entry) => usesAccount(entry, account.id));
+
+  const isTemplate =
+    account !== undefined &&
+    [...rules, ...bookmarks].some((item) => usesAccount(item, account.id));
 
   const {
     register,
@@ -212,9 +217,11 @@ function AccountForm({ account }: { account?: Account }) {
             >
               {account.archived ? 'Restore account' : 'Archive account'}
             </button>
-            {hasEntries ? (
+            {hasEntries || isTemplate ? (
               <p className="px-1 text-sm text-ink-muted">
-                This account has entries, so it can be archived but not deleted.
+                {hasEntries
+                  ? 'This account has entries, so it can be archived but not deleted.'
+                  : 'A repeating entry or bookmark uses this account. Change or delete that first.'}
               </p>
             ) : (
               <button

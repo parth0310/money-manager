@@ -49,6 +49,7 @@ export async function startSignedIn(
   existing?: FakeSupabase,
 ): Promise<FakeSupabase> {
   const server = await answerWithFakeSupabase(page, existing);
+  server.today = TODAY;
   await page.clock.setFixedTime(`${TODAY}T12:00:00Z`);
   const session = { ...server.createSession(), expires_at: 4_000_000_000 };
   await page.addInitScript((value) => {

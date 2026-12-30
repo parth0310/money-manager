@@ -59,6 +59,7 @@ test('without internet, everything can be read but not changed', async ({
 test('shows the saved data at once when the server does not answer', async ({
   page,
 }) => {
+  test.setTimeout(40_000);
   const server = await startSignedIn(page);
   await page.goto('./');
   await expect(rowNamed(page, /Coffee and cake/)).toBeVisible();
@@ -66,12 +67,14 @@ test('shows the saved data at once when the server does not answer', async ({
   server.isDown = true;
   await page.reload();
   await expect(rowNamed(page, /Coffee and cake/)).toBeVisible();
-  await expect(page.getByText(/could not be loaded/)).toBeVisible({
-    timeout: 12_000,
-  });
+  const problem = page.getByText(/The server is not responding/);
+  await expect(problem).toBeVisible({ timeout: 12_000 });
+  await expect(rowNamed(page, /Add entry/)).toHaveCount(0);
+
+  // It notices by itself that the server is back.
   server.isDown = false;
-  await page.getByRole('button', { name: 'Try again' }).click();
-  await expect(page.getByText(/could not be loaded/)).toBeHidden();
+  await expect(problem).toBeHidden({ timeout: 14_000 });
+  await expect(rowNamed(page, /Add entry/).first()).toBeVisible();
 });
 
 test('signing out removes the copy, also without internet', async ({

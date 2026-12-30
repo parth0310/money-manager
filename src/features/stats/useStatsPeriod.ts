@@ -24,11 +24,13 @@ export function useStatsPeriod() {
     PERIODS.map(({ value }) => value),
     'month',
   );
-  const kind = oneOf('type', ['expense', 'income'], 'expense');
+  const chosen = oneOf('type', ['expense', 'income', 'budget'], 'expense');
+  // A budget is always for one month.
+  const kind = chosen === 'budget' && period !== 'month' ? 'expense' : chosen;
   const date = dateOr('date', today);
   const month = monthContaining(date, monthStartDay);
 
-  const common = { kind, setQuery, query: `?${params.toString()}` };
+  const common = { month, kind, setQuery, query: `?${params.toString()}` };
 
   if (period === 'custom') {
     const start = dateOr('from', getRange('month', today, monthStartDay).from);

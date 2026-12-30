@@ -41,6 +41,18 @@ const CategoriesPage = lazy(async () => ({
 const CategoryFormPage = lazy(async () => ({
   default: (await import('./pages/CategoryFormPage')).CategoryFormPage,
 }));
+const BudgetFormPage = lazy(async () => ({
+  default: (await import('./pages/BudgetFormPage')).BudgetFormPage,
+}));
+const RepeatingPage = lazy(async () => ({
+  default: (await import('./pages/RepeatingPage')).RepeatingPage,
+}));
+const RepeatingFormPage = lazy(async () => ({
+  default: (await import('./pages/RepeatingFormPage')).RepeatingFormPage,
+}));
+const BookmarksPage = lazy(async () => ({
+  default: (await import('./pages/BookmarksPage')).BookmarksPage,
+}));
 const ExportPage = lazy(async () => ({
   default: (await import('./pages/ExportPage')).ExportPage,
 }));
@@ -66,6 +78,10 @@ export function App() {
                   path="stats/:categoryId"
                   element={<CategoryStatsPage />}
                 />
+                <Route
+                  path="stats/budget/:categoryId"
+                  element={<BudgetFormPage />}
+                />
                 <Route path="accounts" element={<AccountsPage />} />
                 <Route path="accounts/new" element={<AccountFormPage />} />
                 <Route path="accounts/:id" element={<AccountPage />} />
@@ -80,6 +96,16 @@ export function App() {
                   path="more/categories/:id"
                   element={<CategoryFormPage />}
                 />
+                <Route path="more/repeating" element={<RepeatingPage />} />
+                <Route
+                  path="more/repeating/new"
+                  element={<RepeatingFormPage />}
+                />
+                <Route
+                  path="more/repeating/:id"
+                  element={<RepeatingFormPage />}
+                />
+                <Route path="more/bookmarks" element={<BookmarksPage />} />
                 <Route path="more/export" element={<ExportPage />} />
                 <Route path="more/backup" element={<BackupPage />} />
               </Route>

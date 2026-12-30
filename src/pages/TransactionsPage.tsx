@@ -18,17 +18,12 @@ import {
   monthOf,
   type IsoDate,
 } from '../lib/dates';
-import {
-  inRange,
-  sumEntries,
-  type DateRange,
-  type Entry,
-} from '../lib/entries';
+import { inRange, sumEntries, type DateRange } from '../lib/entries';
 import { formatSignedEuro } from '../lib/money';
+import { monthTotals } from '../lib/stats';
 import {
   getRange,
   monthContaining,
-  rangeOfMonth,
   shiftPeriod,
   startOfMonth,
 } from '../lib/periods';
@@ -82,19 +77,6 @@ function getPeriod(
       };
     }
   }
-}
-
-/** Totals for each month that has entries, newest first. */
-function getMonths(year: number, entries: Entry[], startDay: number) {
-  return Array.from({ length: 12 }, (_, index) => {
-    const month = { year, month: 12 - index };
-    const monthEntries = inRange(entries, rangeOfMonth(month, startDay));
-    return {
-      month,
-      count: monthEntries.length,
-      totals: sumEntries(monthEntries),
-    };
-  }).filter(({ count }) => count > 0);
 }
 
 export function TransactionsPage() {
@@ -174,7 +156,7 @@ export function TransactionsPage() {
         )}
         {view === 'Yearly' && (
           <YearlyView
-            months={getMonths(month.year, entries, monthStartDay)}
+            months={monthTotals(month.year, entries, monthStartDay)}
             onOpenMonth={(selected) => {
               setQuery({
                 view: 'Monthly',

@@ -5,9 +5,15 @@ import { formatSignedEuro } from '../../lib/money';
 interface YearlyViewProps {
   months: { month: Month; totals: Totals }[];
   onOpenMonth: (month: Month) => void;
+  /** Adds a last line with the result of the whole year. */
+  finalLabel?: string;
 }
 
-export function YearlyView({ months, onOpenMonth }: YearlyViewProps) {
+export function YearlyView({
+  months,
+  onOpenMonth,
+  finalLabel,
+}: YearlyViewProps) {
   if (months.length === 0) {
     return (
       <p className="rounded-2xl border border-dashed border-line px-6 py-14 text-center font-semibold">
@@ -15,6 +21,7 @@ export function YearlyView({ months, onOpenMonth }: YearlyViewProps) {
       </p>
     );
   }
+  const final = months.reduce((sum, { totals }) => sum + totals.total, 0);
   const largest = Math.max(
     1,
     ...months.map(({ totals }) => Math.abs(totals.total)),
@@ -66,6 +73,12 @@ export function YearlyView({ months, onOpenMonth }: YearlyViewProps) {
             </button>
           </li>
         ))}
+        {finalLabel && (
+          <li className="flex flex-wrap items-baseline justify-between gap-x-3 bg-panel px-4 py-4 font-bold text-on-panel tabular-nums">
+            <span>{finalLabel} </span>
+            <span className="text-xl">{formatSignedEuro(final)}</span>
+          </li>
+        )}
       </ul>
     </section>
   );

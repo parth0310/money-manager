@@ -35,8 +35,28 @@ test.each(['', 'hello', '[]', '{}', 'null', '{"app":"other","version":1}'])(
   },
 );
 
+test('still reads a backup from before repeating entries existed', () => {
+  const backup = newBackup();
+  const old = {
+    ...backup,
+    version: 1,
+    recurring_rules: undefined,
+    bookmarks: undefined,
+    budgets: undefined,
+    transactions: backup.transactions.map((entry) => ({
+      ...entry,
+      recurring_rule_id: undefined,
+      recurring_date: undefined,
+    })),
+  };
+  expect(parseBackup(JSON.stringify(old))).toEqual({ backup });
+  expect(parseBackup(JSON.stringify({ ...old, version: 2 })).problem).toContain(
+    'damaged',
+  );
+});
+
 test('explains that a newer backup needs a newer app', () => {
-  const text = JSON.stringify({ ...newBackup(), version: 2 });
+  const text = JSON.stringify({ ...newBackup(), version: 3 });
   expect(parseBackup(text).problem).toContain('newer version');
 });
 
@@ -47,6 +67,19 @@ const firstEntry = (backup: Backup) => {
 };
 
 test.each<[string, (backup: Backup) => void]>([
+  [
+    'a budget for income',
+    (b) =>
+      b.budgets.push({
+        category_id: b.categories.find((c) => c.kind === 'income')?.id ?? '',
+        month: '2026-01-01',
+        limit_cents: 100,
+      }),
+  ],
+  [
+    'a link to an unknown repeating entry',
+    (b) => (firstEntry(b).recurring_rule_id = 'gone'),
+  ],
   ['a missing part', (b) => Reflect.deleteProperty(b, 'accounts')],
   ['half a cent', (b) => (firstEntry(b).amount_cents = 10.5)],
   ['a negative amount', (b) => (firstEntry(b).amount_cents = -100)],

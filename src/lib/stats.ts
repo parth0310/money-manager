@@ -1,6 +1,6 @@
 import type { CategoryKind } from './categories';
 import { addMonths, type Month } from './dates';
-import { inRange, type Entry } from './entries';
+import { inRange, sumEntries, type Entry } from './entries';
 import { rangeOfMonth } from './periods';
 
 /** Whole percentages that always add up to exactly 100. */
@@ -67,4 +67,21 @@ export function categoryTrend(
     );
     return { month, cents };
   });
+}
+
+/** Income, expenses and result of each month with entries, newest first. */
+export function monthTotals(
+  year: number,
+  entries: readonly Entry[],
+  startDay: number,
+) {
+  return Array.from({ length: 12 }, (_, index) => {
+    const month = { year, month: 12 - index };
+    const monthEntries = inRange(entries, rangeOfMonth(month, startDay));
+    return {
+      month,
+      count: monthEntries.length,
+      totals: sumEntries(monthEntries),
+    };
+  }).filter(({ count }) => count > 0);
 }

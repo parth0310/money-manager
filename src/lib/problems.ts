@@ -41,7 +41,12 @@ const MESSAGES: Record<string, string> = {
     'Too many attempts. Wait a few minutes, then try again.',
 };
 
-function neverArrived({ name, message, status = 0 }: RequestError): boolean {
+/** The server did not answer, so trying again later can help. */
+export function neverArrived({
+  name,
+  message,
+  status = 0,
+}: RequestError): boolean {
   return (
     name === 'AuthRetryableFetchError' ||
     status >= 500 ||

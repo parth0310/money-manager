@@ -14,7 +14,7 @@ import {
   useLocation,
   useNavigationType,
 } from 'react-router';
-import { useIsOffline } from '../lib/online';
+import { useIsReadOnly } from '../lib/online';
 import { ConnectionNote } from './ConnectionNote';
 import { Logo } from './Logo';
 import { LoadingState } from './states';
@@ -30,7 +30,7 @@ const TABS = [
 export function AppShell() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
-  const isOffline = useIsOffline();
+  const isReadOnly = useIsReadOnly();
 
   // New screens start at the top. Going back keeps the old position.
   useEffect(() => {
@@ -43,7 +43,7 @@ export function AppShell() {
         <div className="hidden lg:block">
           <Logo />
           <div className="mt-8 mb-4 min-h-11">
-            {!isOffline && (
+            {!isReadOnly && (
               <Link
                 to="/entry/new"
                 className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-on-brand hover:bg-brand-strong"

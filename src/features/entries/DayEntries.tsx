@@ -1,7 +1,6 @@
 import { Link } from 'react-router';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { cardClass } from '../../components/styles';
-import { useBook } from '../../data/context';
 import { entryEffect } from '../../lib/accounts';
 import {
   dayOf,
@@ -12,6 +11,7 @@ import {
 } from '../../lib/dates';
 import { sumEntries, type DayGroup, type Entry } from '../../lib/entries';
 import { formatEuro, formatSignedEuro } from '../../lib/money';
+import { useTemplateText } from './useTemplateText';
 
 interface EntryRowProps {
   entry: Entry;
@@ -20,20 +20,7 @@ interface EntryRowProps {
 }
 
 function EntryRow({ entry, accountId }: EntryRowProps) {
-  const { accounts, categories } = useBook();
-  const accountName = (id: string) =>
-    accounts.find((account) => account.id === id)?.name ?? 'Deleted account';
-
-  const category =
-    entry.type === 'transfer'
-      ? undefined
-      : categories.find((item) => item.id === entry.categoryId);
-  const kind =
-    entry.type === 'transfer' ? 'Transfer' : (category?.name ?? 'No category');
-  const place =
-    entry.type === 'transfer'
-      ? `${accountName(entry.accountId)} → ${accountName(entry.toAccountId)}`
-      : accountName(entry.accountId);
+  const { category, kind, name, place } = useTemplateText()(entry);
 
   let amount = formatEuro(entry.amountCents);
   if (accountId) amount = formatSignedEuro(entryEffect(entry, accountId));
@@ -59,9 +46,7 @@ function EntryRow({ entry, accountId }: EntryRowProps) {
           color={category?.color}
         />
         <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">
-            {entry.title || entry.note || kind}{' '}
-          </span>
+          <span className="block truncate font-medium">{name} </span>
           <span className="block truncate text-sm text-ink-muted">
             {kind} · {place}{' '}
           </span>

@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import type { Entry } from '../../lib/entries';
+import type { LoadedBook } from '../../data/context';
+import type { Entry, Template } from '../../lib/entries';
 import { parseEuro, toAmountInput } from '../../lib/money';
 
 export const entrySchema = z
@@ -57,11 +58,15 @@ export const entrySchema = z
 
 export type EntryFormValues = z.infer<typeof entrySchema>;
 
-export function toFormValues(entry: Entry): EntryFormValues {
+export const toFormValues = (entry: Entry): EntryFormValues => ({
+  ...toTemplateValues(entry),
+  date: entry.date,
+});
+
+function toTemplateValues(entry: Template) {
   return {
     type: entry.type,
     amount: toAmountInput(entry.amountCents),
-    date: entry.date,
     categoryId: entry.type === 'transfer' ? '' : entry.categoryId,
     accountId: entry.accountId,
     toAccountId: entry.type === 'transfer' ? entry.toAccountId : '',
@@ -82,4 +87,43 @@ export function toEntry(id: string, values: EntryFormValues): Entry {
   return values.type === 'transfer'
     ? { ...base, type: values.type, toAccountId: values.toAccountId }
     : { ...base, type: values.type, categoryId: values.categoryId };
+}
+
+/**
+ * The start of a new entry, empty or from a bookmark or another entry. An
+ * archived account or category has to be chosen again.
+ */
+export function newValues(
+  book: Pick<LoadedBook, 'accounts' | 'categories' | 'lastAccountId' | 'today'>,
+  original?: Template,
+): EntryFormValues {
+  const { today: date, lastAccountId: accountId } = book;
+  if (!original) {
+    return {
+      type: 'expense',
+      amount: '',
+      date,
+      categoryId: '',
+      accountId,
+      toAccountId: '',
+      title: '',
+      note: '',
+    };
+  }
+  const values = toTemplateValues(original);
+  const isActive = (items: { id: string; archived: boolean }[], id: string) =>
+    items.some((item) => item.id === id && !item.archived);
+  return {
+    ...values,
+    date,
+    categoryId: isActive(book.categories, values.categoryId)
+      ? values.categoryId
+      : '',
+    accountId: isActive(book.accounts, values.accountId)
+      ? values.accountId
+      : accountId,
+    toAccountId: isActive(book.accounts, values.toAccountId)
+      ? values.toAccountId
+      : '',
+  };
 }

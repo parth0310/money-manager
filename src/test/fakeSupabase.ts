@@ -3,6 +3,8 @@
  * tests, so they never touch the real project. It covers only what the app
  * asks for. The real server is tested in supabase/tests.
  */
+import { occurrenceFrom, type Frequency } from '../lib/recurring';
+import { addDays, todayInBerlin } from '../lib/dates';
 import { getInventedHistory } from './inventedEntries';
 import { INVENTED_ACCOUNTS, INVENTED_CATEGORIES } from './inventedLists';
 
@@ -18,11 +20,20 @@ interface FakeUser {
   passwordSet: boolean;
 }
 
-type Value = string | number | null;
+type Value = string | number | boolean | null;
 type Row = Record<string, Value>;
 
+const RESTORED = [
+  'transactions',
+  'recurring_rules',
+  'bookmarks',
+  'budgets',
+  'accounts',
+  'categories',
+] as const;
+
 type BackupContent = { settings: Row } & Record<
-  'accounts' | 'categories' | 'transactions',
+  (typeof RESTORED)[number],
   Row[]
 >;
 
@@ -94,13 +105,20 @@ function createTables(): Record<string, Row[]> {
       category_id: entry.type === 'transfer' ? null : entry.categoryId,
       to_account_id: entry.type === 'transfer' ? entry.toAccountId : null,
       source: 'manual',
+      recurring_rule_id: null,
+      recurring_date: null,
       deleted_at: null,
     })),
+    recurring_rules: [],
+    bookmarks: [],
+    budgets: [],
   };
 }
 
 export class FakeSupabase {
   isDown = false;
+  /** The server's own date. Browser tests move it with their clock. */
+  today = todayInBerlin();
   /** The most rows in one answer, as on the real server. */
   maxRows = 1000;
   tables = createTables();
@@ -253,7 +271,12 @@ export class FakeSupabase {
         }
         return done;
       case 'merge_category':
-        for (const row of this.rows('transactions').filter(isOwn)) {
+        for (const row of [
+          ...this.rows('transactions'),
+          ...this.rows('recurring_rules'),
+          ...this.rows('bookmarks'),
+          ...this.rows('budgets'),
+        ].filter(isOwn)) {
           if (row.category_id === args.from_id) {
             row.category_id = args.into_id ?? null;
           }
@@ -262,6 +285,8 @@ export class FakeSupabase {
           (row) => row.id !== args.from_id,
         );
         return done;
+      case 'add_due_entries':
+        return { status: 200, body: this.addDueEntries(user) };
       case 'restore_backup':
         return this.restore(user, data as { backup: BackupContent });
       default:
@@ -269,8 +294,49 @@ export class FakeSupabase {
     }
   }
 
+  /** Like add_due_entries() in the database. */
+  private addDueEntries(user: FakeUser): number {
+    const { today } = this;
+    let added = 0;
+    for (const rule of this.rows('recurring_rules')) {
+      if (rule.user_id !== user.id || rule.paused) continue;
+      let due = String(rule.next_date);
+      while (due <= today && (!rule.end_date || due <= String(rule.end_date))) {
+        const isThere = this.rows('transactions').some(
+          (row) =>
+            row.recurring_rule_id === rule.id && row.recurring_date === due,
+        );
+        if (!isThere) {
+          added += 1;
+          this.insert(user, 'transactions', {
+            id: `${String(rule.id).slice(0, 8)}-${due}`,
+            type: rule.type ?? '',
+            amount_cents: rule.amount_cents ?? 0,
+            date: due,
+            title: rule.title ?? '',
+            note: rule.note ?? '',
+            account_id: rule.account_id ?? null,
+            category_id: rule.category_id ?? null,
+            to_account_id: rule.to_account_id ?? null,
+            source: 'recurring',
+            recurring_rule_id: rule.id ?? null,
+            recurring_date: due,
+            deleted_at: null,
+          });
+        }
+        due = occurrenceFrom(
+          String(rule.start_date),
+          rule.frequency as Frequency,
+          addDays(due, 1),
+        );
+      }
+      rule.next_date = due;
+    }
+    return added;
+  }
+
   private restore(user: FakeUser, { backup }: { backup: BackupContent }) {
-    for (const table of ['transactions', 'accounts', 'categories'] as const) {
+    for (const table of RESTORED) {
       const others = this.rows(table).filter((r) => r.user_id !== user.id);
       this.tables[table] = others;
       for (const row of backup[table]) {
@@ -348,16 +414,37 @@ export class FakeSupabase {
       }
       case 'POST':
         for (const row of [data].flat() as Row[]) {
-          const existing = this.rows(table).find(({ id }) => id === row.id);
+          const existing = this.rows(table).find((other) =>
+            table === 'budgets'
+              ? other.user_id === user.id &&
+                other.category_id === row.category_id &&
+                other.month === row.month
+              : other.id === row.id,
+          );
           if (existing) Object.assign(existing, row);
-          else this.insert(user, table, row);
+          else {
+            // The defaults of the database.
+            const extra: Row =
+              table === 'transactions'
+                ? {
+                    source: 'manual',
+                    recurring_rule_id: null,
+                    recurring_date: null,
+                  }
+                : {};
+            this.insert(user, table, { ...extra, ...row });
+          }
         }
         return { status: 201, body: null };
       case 'PATCH':
         for (const row of found) Object.assign(row, data);
         return done;
       case 'DELETE': {
-        const isUsed = this.rows('transactions').some((entry) =>
+        const isUsed = [
+          ...this.rows('transactions'),
+          ...this.rows('recurring_rules'),
+          ...this.rows('bookmarks'),
+        ].some((entry) =>
           found.some(
             ({ id }) =>
               id === entry.account_id ||

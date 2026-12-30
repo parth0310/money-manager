@@ -91,6 +91,193 @@ export type Database = {
         };
         Relationships: [];
       };
+      bookmarks: {
+        Row: {
+          account_id: string;
+          amount_cents: number;
+          category_id: string | null;
+          created_at: string;
+          id: string;
+          note: string;
+          title: string;
+          to_account_id: string | null;
+          type: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          amount_cents: number;
+          category_id?: string | null;
+          created_at?: string;
+          id?: string;
+          note?: string;
+          title?: string;
+          to_account_id?: string | null;
+          type: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          account_id?: string;
+          amount_cents?: number;
+          category_id?: string | null;
+          created_at?: string;
+          id?: string;
+          note?: string;
+          title?: string;
+          to_account_id?: string | null;
+          type?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'bookmarks_account';
+            columns: ['account_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'accounts';
+            referencedColumns: ['id', 'user_id'];
+          },
+          {
+            foreignKeyName: 'bookmarks_category';
+            columns: ['category_id', 'user_id', 'type'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id', 'user_id', 'kind'];
+          },
+          {
+            foreignKeyName: 'bookmarks_to_account';
+            columns: ['to_account_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'accounts';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
+      budgets: {
+        Row: {
+          category_id: string;
+          created_at: string;
+          id: string;
+          kind: string;
+          limit_cents: number | null;
+          month: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          category_id: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          limit_cents?: number | null;
+          month: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          category_id?: string;
+          created_at?: string;
+          id?: string;
+          kind?: string;
+          limit_cents?: number | null;
+          month?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'budgets_category';
+            columns: ['category_id', 'user_id', 'kind'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id', 'user_id', 'kind'];
+          },
+        ];
+      };
+      recurring_rules: {
+        Row: {
+          account_id: string;
+          amount_cents: number;
+          category_id: string | null;
+          created_at: string;
+          id: string;
+          note: string;
+          title: string;
+          to_account_id: string | null;
+          type: string;
+          updated_at: string;
+          user_id: string;
+          end_date: string | null;
+          frequency: string;
+          next_date: string;
+          paused: boolean;
+          start_date: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          account_id: string;
+          amount_cents: number;
+          category_id?: string | null;
+          created_at?: string;
+          id?: string;
+          note?: string;
+          title?: string;
+          to_account_id?: string | null;
+          type: string;
+          updated_at?: string;
+          user_id?: string;
+          end_date?: string | null;
+          frequency: string;
+          next_date: string;
+          paused?: boolean;
+          start_date: string;
+        };
+        Update: {
+          account_id?: string;
+          amount_cents?: number;
+          category_id?: string | null;
+          created_at?: string;
+          id?: string;
+          note?: string;
+          title?: string;
+          to_account_id?: string | null;
+          type?: string;
+          updated_at?: string;
+          user_id?: string;
+          end_date?: string | null;
+          frequency?: string;
+          next_date?: string;
+          paused?: boolean;
+          start_date?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'recurring_rules_account';
+            columns: ['account_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'accounts';
+            referencedColumns: ['id', 'user_id'];
+          },
+          {
+            foreignKeyName: 'recurring_rules_category';
+            columns: ['category_id', 'user_id', 'type'];
+            isOneToOne: false;
+            referencedRelation: 'categories';
+            referencedColumns: ['id', 'user_id', 'kind'];
+          },
+          {
+            foreignKeyName: 'recurring_rules_to_account';
+            columns: ['to_account_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'accounts';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
+      };
       settings: {
         Row: {
           created_at: string;
@@ -146,6 +333,8 @@ export type Database = {
           deleted_at: string | null;
           id: string;
           note: string;
+          recurring_date: string | null;
+          recurring_rule_id: string | null;
           source: string;
           title: string;
           to_account_id: string | null;
@@ -163,6 +352,8 @@ export type Database = {
           deleted_at?: string | null;
           id?: string;
           note?: string;
+          recurring_date?: string | null;
+          recurring_rule_id?: string | null;
           source?: string;
           title?: string;
           to_account_id?: string | null;
@@ -179,6 +370,8 @@ export type Database = {
           deleted_at?: string | null;
           id?: string;
           note?: string;
+          recurring_date?: string | null;
+          recurring_rule_id?: string | null;
           source?: string;
           title?: string;
           to_account_id?: string | null;
@@ -215,10 +408,15 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      add_due_entries: { Args: never; Returns: number };
       delete_my_user: { Args: Record<PropertyKey, never>; Returns: undefined };
       merge_category: {
         Args: { from_id: string; into_id: string };
         Returns: undefined;
+      };
+      next_occurrence: {
+        Args: { after: string; frequency: string; start_date: string };
+        Returns: string;
       };
       order_accounts: { Args: { ids: string[] }; Returns: undefined };
       order_categories: { Args: { ids: string[] }; Returns: undefined };

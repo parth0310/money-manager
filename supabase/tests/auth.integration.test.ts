@@ -6,6 +6,8 @@ import { beforeAll, expect, test } from 'vitest';
 import { resetPassword } from '../../scripts/reset-password';
 import { createActions } from '../../src/data/actions';
 import { fetchBook } from '../../src/data/book';
+import { addDays, todayInBerlin } from '../../src/lib/dates';
+import { occurrenceFrom } from '../../src/lib/recurring';
 import { createBackup, parseBackup } from '../../src/lib/backup';
 import type { Database } from '../../src/lib/database.types';
 
@@ -171,6 +173,43 @@ test('loads all of more than 1,000 entries, and saves changes for real', async (
 test('restores a full backup in one step, and only for its owner', async () => {
   const { device, user } = await signIn(ANNA);
   const actions = createActions(device, new QueryClient(), user.id);
+  const loaded = await fetchBook(device);
+  const [category] = loaded.categories.filter(({ kind }) => kind === 'expense');
+  const [account] = loaded.accounts;
+  if (!category || !account) throw new Error('No data');
+  const template = {
+    type: 'expense' as const,
+    amountCents: 78_000,
+    title: 'Rent',
+    note: '',
+    accountId: account.id,
+    categoryId: category.id,
+  };
+  const today = todayInBerlin();
+  const rule = {
+    ...template,
+    id: crypto.randomUUID(),
+    frequency: 'monthly' as const,
+    startDate: today,
+    nextDate: today,
+    endDate: null,
+    paused: false,
+  };
+  await actions.saveRule(rule);
+  const limit = { categoryId: category.id, month: '2026-12-01' };
+  await actions.saveBudget({ ...limit, limitCents: 100 });
+  await actions.saveBudget({ ...limit, limitCents: 200 });
+  await actions.saveBookmark({ ...template, id: crypto.randomUUID() });
+  // Two devices open the app at the same moment.
+  await Promise.all([fetchBook(device), fetchBook(device)]);
+  const withRent = await fetchBook(device);
+  const added = withRent.entries.filter(({ title }) => title === 'Rent');
+  expect(added).toMatchObject([{ ...template, date: today }]);
+  expect(withRent.rules).toMatchObject([
+    { ...rule, nextDate: occurrenceFrom(today, 'monthly', addDays(today, 1)) },
+  ]);
+  expect(withRent.budgets).toEqual([{ ...limit, limitCents: 200 }]);
+
   const text = createBackup(
     await actions.fetchForBackup(),
     new Date().toISOString(),
@@ -178,7 +217,7 @@ test('restores a full backup in one step, and only for its owner', async () => {
   const result = parseBackup(text);
   if (result.problem !== undefined) throw new Error(result.problem);
   const before = await fetchBook(device);
-  expect(before.entries).toHaveLength(2345);
+  expect(before.entries).toHaveLength(2346);
 
   await actions.rememberBackup('2026-12-29T12:00:00Z');
   await actions.deleteEntry(before.entries[0]?.id ?? '');
@@ -200,7 +239,7 @@ test('restores a full backup in one step, and only for its owner', async () => {
     code: '23505',
   });
   expect(await fetchBook(ben.device)).toEqual(bensBook);
-  expect((await fetchBook(device)).entries).toHaveLength(2345);
+  expect((await fetchBook(device)).entries).toHaveLength(2346);
 });
 
 test('changing the password signs out the other devices', async () => {

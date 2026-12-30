@@ -19,6 +19,12 @@ const SCREENS = [
   '/more/account',
   '/more/categories',
   '/more/categories/gym',
+  '/more/repeating',
+  '/more/repeating/new',
+  '/more/bookmarks',
+  '/stats?period=year',
+  '/stats?type=budget',
+  '/stats/budget/groceries?type=budget',
   '/more/export',
   '/more/backup',
 ];

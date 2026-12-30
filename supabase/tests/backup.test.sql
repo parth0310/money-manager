@@ -50,7 +50,7 @@ insert into files values ('good', '{
 insert into files
   select 'without entries', content - 'transactions' from files where name = 'good'
   union all
-  select 'newer version', jsonb_set(content, '{version}', '2') from files where name = 'good'
+  select 'newer version', jsonb_set(content, '{version}', '3') from files where name = 'good'
   union all
   select 'bad amount', jsonb_set(content, '{transactions,1,amount_cents}', '0') from files where name = 'good'
   union all

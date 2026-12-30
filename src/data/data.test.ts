@@ -2,7 +2,9 @@ import { QueryClient } from '@tanstack/react-query';
 import { createClient } from '@supabase/supabase-js';
 import { beforeEach, expect, test } from 'vitest';
 import type { Database } from '../lib/database.types';
+import { addDays, todayInBerlin } from '../lib/dates';
 import type { Entry } from '../lib/entries';
+import type { Rule, Template } from '../lib/recurring';
 import { answerFetchWith } from '../test/fakeFetch';
 import { FAKE_URL, FakeSupabase } from '../test/fakeSupabase';
 import { BOOK_KEY, createActions } from './actions';
@@ -44,6 +46,32 @@ const coffee: Entry = {
   accountId: 'cash',
   categoryId: 'food-out',
 };
+
+const coffeeTemplate: Template = {
+  type: 'expense',
+  amountCents: 350,
+  title: 'Coffee',
+  note: '',
+  accountId: 'cash',
+  categoryId: 'food-out',
+};
+// Starts tomorrow, whatever day the test runs.
+const tomorrow = addDays(todayInBerlin(), 1);
+const rent: Rule = {
+  id: 'rent-rule',
+  type: 'expense',
+  amountCents: 78_000,
+  title: 'Rent',
+  note: '',
+  accountId: 'bank',
+  categoryId: 'rent',
+  frequency: 'monthly',
+  startDate: tomorrow,
+  nextDate: tomorrow,
+  endDate: null,
+  paused: false,
+};
+const limit = { categoryId: 'rent', month: '2026-12-01', limitCents: 80_000 };
 
 test('loads every entry, even when the server sends only a few at a time', async () => {
   server.maxRows = 70;
@@ -108,6 +136,10 @@ test('a refused change is reported and not shown', async () => {
 
 test('restoring a backup brings back exactly what it holds', async () => {
   const { actions, book, load } = connect();
+  await load();
+  await actions.saveRule(rent);
+  await actions.saveBookmark({ ...coffeeTemplate, id: 'mark' });
+  await actions.saveBudget(limit);
   const before = await load();
   const text = createBackup(
     await actions.fetchForBackup(),
@@ -115,6 +147,9 @@ test('restoring a backup brings back exactly what it holds', async () => {
   );
   await actions.saveEntry(coffee);
   await actions.setMonthStartDay(25);
+  await actions.deleteRule(rent.id);
+  await actions.deleteBookmark('mark');
+  await actions.saveBudget({ ...limit, limitCents: null });
   await actions.deleteEntry(before.entries[0]?.id ?? '');
   const result = parseBackup(text);
   if (result.problem !== undefined) throw new Error(result.problem);
@@ -136,4 +171,38 @@ test('a change during a refresh does not leave old data on the screen', async ()
   await refreshing;
   await refresh();
   expect(screen().entries).toHaveLength(book().entries.length + 1);
+});
+
+test('missed repeating entries are added once when the app loads', async () => {
+  const { actions, load } = connect();
+  await load();
+  const start = addDays(todayInBerlin(), -14);
+  await actions.saveRule({
+    ...rent,
+    frequency: 'weekly',
+    startDate: start,
+    nextDate: start,
+  });
+  const dates = async () =>
+    (await load()).entries
+      .filter(
+        ({ title, amountCents }) => title === 'Rent' && amountCents === 78_000,
+      )
+      .filter(({ date }) => date >= start)
+      .map(({ date }) => date);
+  const expected = [todayInBerlin(), addDays(start, 7), start];
+  const first = await dates();
+  expect(first).toEqual(expect.arrayContaining(expected));
+  expect(await dates()).toEqual(first);
+  expect(
+    server.rows('transactions').filter((row) => row.source === 'recurring'),
+  ).toHaveLength(3);
+});
+
+test('a budget can be changed for the same month without a second row', async () => {
+  const { actions, load } = connect();
+  await load();
+  await actions.saveBudget(limit);
+  await actions.saveBudget({ ...limit, limitCents: 90_000 });
+  expect((await load()).budgets).toEqual([{ ...limit, limitCents: 90_000 }]);
 });

@@ -5,9 +5,9 @@ import { isBackupDue } from '../../lib/backup';
 
 /** Appears after 30 days without a backup, once there is something to save. */
 export function BackupReminder() {
-  const { entries, lastBackupAt, startedAt, isOffline } = useBook();
+  const { entries, lastBackupAt, startedAt, isReadOnly } = useBook();
   const isDue =
-    !isOffline &&
+    !isReadOnly &&
     entries.length > 0 &&
     isBackupDue({ lastBackupAt, startedAt }, new Date());
   if (!isDue) return null;

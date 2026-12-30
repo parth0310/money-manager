@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-const VERSION = 1;
+/** Version 1 had no repeating entries, bookmarks and budgets. */
+const VERSION = 2;
 /** Far more than a lifetime of entries, but small enough for a phone. */
 const MAX_BYTES = 20_000_000;
 
@@ -13,6 +14,19 @@ const word = z.string().regex(/^[a-z]{1,20}$/);
 const date = z.iso
   .date()
   .refine((value) => value >= '1900-01-01' && value <= '2200-12-31');
+
+const cents = z.int().min(1).max(1_000_000_000);
+const template = {
+  id,
+  type: z.enum(['expense', 'income', 'transfer']),
+  amount_cents: cents,
+  title: z.string().max(80),
+  note: z.string().max(500),
+  category_id: id.nullable(),
+  account_id: id,
+  to_account_id: id.nullable(),
+  created_at: time,
+};
 
 const backupSchema = z
   .object({
@@ -52,17 +66,29 @@ const backupSchema = z
     ),
     transactions: z.array(
       z.object({
-        id,
-        type: z.enum(['expense', 'income', 'transfer']),
-        amount_cents: z.int().min(1).max(1_000_000_000),
+        ...template,
         date,
-        title: z.string().max(80),
-        note: z.string().max(500),
-        category_id: id.nullable(),
-        account_id: id,
-        to_account_id: id.nullable(),
         source: z.enum(['manual', 'splitwise', 'recurring']),
-        created_at: time,
+        recurring_rule_id: id.nullable().default(null),
+        recurring_date: date.nullable().default(null),
+      }),
+    ),
+    recurring_rules: z.array(
+      z.object({
+        ...template,
+        frequency: z.enum(['weekly', 'monthly', 'yearly']),
+        start_date: date,
+        next_date: z.iso.date(),
+        end_date: date.nullable(),
+        paused: z.boolean(),
+      }),
+    ),
+    bookmarks: z.array(z.object(template)),
+    budgets: z.array(
+      z.object({
+        category_id: id,
+        month: date.refine((value) => value.endsWith('-01')),
+        limit_cents: cents.nullable(),
       }),
     ),
   })
@@ -70,39 +96,69 @@ const backupSchema = z
 
 export type Backup = z.infer<typeof backupSchema>;
 
+interface Link {
+  type: string;
+  category_id: string | null;
+  account_id: string;
+  to_account_id: string | null;
+}
+
+const areUnique = (values: readonly string[]) =>
+  new Set(values).size === values.length;
+
 /** Every link must lead to something that is in the same file. */
 function isConsistent(backup: {
   settings: { last_account_id: string | null };
   accounts: { id: string }[];
   categories: { id: string; kind: string }[];
-  transactions: {
+  transactions: (Link & {
     id: string;
-    type: string;
-    category_id: string | null;
-    account_id: string;
-    to_account_id: string | null;
-  }[];
+    recurring_rule_id: string | null;
+    recurring_date: string | null;
+  })[];
+  recurring_rules: (Link & {
+    id: string;
+    start_date: string;
+    next_date: string;
+  })[];
+  bookmarks: (Link & { id: string })[];
+  budgets: { category_id: string; month: string }[];
 }): boolean {
   const { settings, accounts, categories, transactions } = backup;
+  const { recurring_rules: rules, bookmarks, budgets } = backup;
   const accountIds = new Set(accounts.map((account) => account.id));
+  const ruleIds = new Set(rules.map((rule) => rule.id));
   const kinds = new Map(categories.map((item) => [item.id, item.kind]));
   const { last_account_id: last } = settings;
+
+  const hasValidLinks = (item: Link) => {
+    const { type, category_id: category, to_account_id: to } = item;
+    if (!accountIds.has(item.account_id)) return false;
+    return type === 'transfer'
+      ? category === null &&
+          to !== null &&
+          to !== item.account_id &&
+          accountIds.has(to)
+      : category !== null && to === null && kinds.get(category) === type;
+  };
+
   return (
-    accountIds.size === accounts.length &&
-    kinds.size === categories.length &&
-    new Set(transactions.map((entry) => entry.id)).size ===
-      transactions.length &&
+    [accounts, categories, transactions, rules, bookmarks].every((items) =>
+      areUnique(items.map((item) => item.id)),
+    ) &&
+    areUnique(budgets.map((b) => `${b.category_id} ${b.month}`)) &&
+    areUnique(
+      transactions
+        .filter((entry) => entry.recurring_rule_id !== null)
+        .map((entry) => `${entry.recurring_rule_id} ${entry.recurring_date}`),
+    ) &&
     (last === null || accountIds.has(last)) &&
-    transactions.every((entry) => {
-      const { type, category_id: category, to_account_id: to } = entry;
-      if (!accountIds.has(entry.account_id)) return false;
-      return type === 'transfer'
-        ? category === null &&
-            to !== null &&
-            to !== entry.account_id &&
-            accountIds.has(to)
-        : category !== null && to === null && kinds.get(category) === type;
-    })
+    [...transactions, ...rules, ...bookmarks].every(hasValidLinks) &&
+    transactions.every(
+      ({ recurring_rule_id: rule }) => rule === null || ruleIds.has(rule),
+    ) &&
+    rules.every((rule) => rule.next_date >= rule.start_date) &&
+    budgets.every((budget) => kinds.get(budget.category_id) === 'expense')
   );
 }
 
@@ -129,7 +185,17 @@ export function parseBackup(text: string): BackupResult {
         'This backup was made by a newer version of the app. Update the app, then try again.',
     };
   }
-  const result = backupSchema.safeParse(content);
+  const result = backupSchema.safeParse(
+    header.data.version === 1
+      ? {
+          ...(content as object),
+          version: VERSION,
+          recurring_rules: [],
+          bookmarks: [],
+          budgets: [],
+        }
+      : content,
+  );
   return result.success ? { backup: result.data } : { problem: DAMAGED };
 }
 

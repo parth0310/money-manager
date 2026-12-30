@@ -26,7 +26,7 @@ const MESSAGES = {
 export function RestoreBackup() {
   const [backup, setBackup] = useState<Backup>();
   const [problem, setProblem] = useState('');
-  const { isOffline } = useBook();
+  const { isReadOnly } = useBook();
 
   async function choose(file: File | undefined) {
     if (!file) return;
@@ -54,7 +54,7 @@ export function RestoreBackup() {
           id="backup-file"
           type="file"
           accept=".json,application/json"
-          disabled={isOffline}
+          disabled={isReadOnly}
           className="block min-h-12 w-full min-w-0 rounded-xl border border-control bg-card p-1.5 text-ink file:mr-3 file:min-h-9 file:rounded-lg file:border-0 file:bg-brand-soft file:px-4 file:font-semibold file:text-brand disabled:opacity-60"
           onChange={(event) => {
             const input = event.target;
@@ -78,7 +78,8 @@ export function RestoreBackup() {
 
 function Preview(props: { backup: Backup; onDone: () => void }) {
   const { backup, onDone } = props;
-  const { entries, accounts, categories, restoreBackup } = useBook();
+  const book = useBook();
+  const { entries, restoreBackup } = book;
   const { setDisplayName } = useAuth();
   const { run, isBusy, isBlocked, problem } = useAction();
   const showToast = useToast();
@@ -88,8 +89,10 @@ function Preview(props: { backup: Backup; onDone: () => void }) {
   const [first, last] = [dates[0], dates.at(-1)];
   const rows = [
     ['Entries', backup.transactions.length, entries.length],
-    ['Accounts', backup.accounts.length, accounts.length],
-    ['Categories', backup.categories.length, categories.length],
+    ['Accounts', backup.accounts.length, book.accounts.length],
+    ['Categories', backup.categories.length, book.categories.length],
+    ['Repeating entries', backup.recurring_rules.length, book.rules.length],
+    ['Bookmarks', backup.bookmarks.length, book.bookmarks.length],
   ] as const;
 
   async function restore() {
