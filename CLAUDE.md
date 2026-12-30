@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Phase 4 (export, backup and PWA) is finished: sharing, installing and airplane mode are checked on a real iPhone. Phase 5 (everyday extras) is finished: repeating entries, budgets, bookmarks and the year overview are live. Current phase: 6 (Splitwise), plan approved with changes, on the branch `phase-6-splitwise`.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Phase 4 (export, backup and PWA) is finished: sharing, installing and airplane mode are checked on a real iPhone. Phase 5 (everyday extras) is finished: repeating entries, budgets, bookmarks and the year overview are live. Phase 6 (Splitwise) is live with "Sync now": adding, changing and deleting were checked with the real Splitwise. Still open in phase 6: the automatic sync every 6 hours, once manual sync has proved reliable and the user agrees.
 
 ## Design decisions that refine the spec
 
