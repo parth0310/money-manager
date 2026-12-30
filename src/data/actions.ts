@@ -143,7 +143,9 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
     },
 
     deleteEntry: async (id: string) => {
-      const entry = currentBook().entries.find((item) => item.id === id);
+      const entry = client
+        .getQueryData<Book>(BOOK_KEY)
+        ?.entries.find((item) => item.id === id);
       await save(
         async () => {
           check(
