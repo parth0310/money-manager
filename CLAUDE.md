@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Phase 4 (export, backup and PWA) is finished: sharing, installing and airplane mode are checked on a real iPhone. Phase 5 (everyday extras) is finished: repeating entries, budgets, bookmarks and the year overview are live. Phase 6 (Splitwise) is live with "Sync now": adding, changing and deleting were checked with the real Splitwise. Still open in phase 6: the automatic sync every 6 hours, once manual sync has proved reliable and the user agrees.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Phase 4 (export, backup and PWA) is finished: sharing, installing and airplane mode are checked on a real iPhone. Phase 5 (everyday extras) is finished: repeating entries, budgets, bookmarks and the year overview are live. Phase 6 (Splitwise) is live with "Sync now": adding, changing and deleting were checked with the real Splitwise. The automatic sync every 6 hours is being added on the branch `phase-6-automatic-sync`.
 
 ## Design decisions that refine the spec
 
@@ -24,7 +24,8 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - There is no carry-over, although the spec lists it: every month starts at 0. Stats shows each month's result for the year, minus months too, and the final balance after all expenses.
 - A budget limit stays valid until it is changed, and earlier months keep their old limit.
 - Changing a repeating entry affects only future entries. One that was created and then deleted does not come back.
-- Splitwise: only the owner's own share is imported, as one expense, after a review. Repayments are not imported. Expenses that the owner and somebody else paid together, or that are not in euros, are only listed. This replaces the transfers and the "Splitwise" account in section 8 of the spec. Money that comes back, automatic approval and the 6-hour schedule may follow later.
+- Splitwise: only the owner's own share is imported, as one expense, after a review. Repayments are not imported. Expenses that the owner and somebody else paid together, or that are not in euros, are only listed. This replaces the transfers and the "Splitwise" account in section 8 of the spec. Money that comes back and automatic approval may follow later.
+- pg_cron starts the Splitwise sync every 6 hours through `private.start_scheduled_sync()`. It proves itself with a random token from the Vault. The address of the function is the Vault secret `splitwise_sync_url`, saved only in the real project, so test databases never call it.
 - Splitwise decides amount, date and title of an imported entry (a trigger protects them). Deleting the entry ignores its expense.
 - Search covers all entries, not only the month on screen.
 - These approved decisions win where section 3.1 of the spec still describes the older Daily and Monthly views.
@@ -107,7 +108,7 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 - `user_metadata.password_set` must be `true` before the app opens. A password reset by the owner sets it to `false`, so a new password is required again.
 - Signing out clears all cached financial data from the device.
 - A wrong email and a wrong password show the same message.
-- Splitwise is for the owner's account only: the one row in `splitwise_connections`, which no user can create. The key is the Edge Function secret `SPLITWISE_API_KEY`, and only reading requests are allowed.
+- Splitwise is for the owner's account only: the one row in `splitwise_connections`, which no user can create. The key is the Edge Function secret `SPLITWISE_API_KEY`, and only reading requests are allowed. `verify_jwt` is off, because the schedule is not a user: `findConnection()` in `handler.ts` checks every request.
 - The repository is public. Never commit real financial data, exports, backups, screenshots or secrets. Use invented data.
 - Only the Supabase URL and publishable key may appear in the frontend. All other keys are Edge Function secrets.
 - Row Level Security on every table, proven by tests. Schema changes only through SQL migration files.

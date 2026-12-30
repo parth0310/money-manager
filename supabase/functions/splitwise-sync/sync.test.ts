@@ -102,6 +102,7 @@ function pretendServer(all: object[], before: (() => Response)[] = []) {
   const requests: { method: string; url: URL; body: string }[] = [];
   const waits: number[] = [];
   let connection: object | null = {
+    user_id: 'anna',
     start_date: '2027-01-01',
     is_connected: true,
     last_sync_at: null,
@@ -127,6 +128,13 @@ function pretendServer(all: object[], before: (() => Response)[] = []) {
     if (url.pathname.endsWith('splitwise_connections')) {
       return Response.json(connection ? [connection] : []);
     }
+    if (url.pathname.endsWith('rpc/scheduled_sync_connection')) {
+      const { body } = requests.at(-1) ?? { body: '' };
+      const isRight =
+        body === '{"token":"right"}' &&
+        request.headers.get('apikey') === 'secret';
+      return Response.json(isRight && connection ? [connection] : []);
+    }
     return Response.json({ added: 1 });
   };
   vi.stubGlobal('fetch', send);
@@ -137,11 +145,15 @@ function pretendServer(all: object[], before: (() => Response)[] = []) {
       return Promise.resolve();
     },
   };
-  const run = (token = 'good', splitwiseKey: string | undefined = 'sw-key') =>
+  const run = (
+    token = 'good',
+    splitwiseKey: string | undefined = 'sw-key',
+    headers: Record<string, string> = { Authorization: `Bearer ${token}` },
+  ) =>
     handleSync(
       new Request('https://functions.test', {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       }),
       {
         ...tools,
@@ -195,6 +207,7 @@ test('loads every page and only ever reads from Splitwise', async () => {
 test('later syncs ask only for changes, with an overlap', async () => {
   const server = pretendServer([]);
   server.setConnection({
+    user_id: 'anna',
     start_date: '2027-01-01',
     is_connected: true,
     last_sync_at: '2027-02-01T12:00:00+00:00',
@@ -214,6 +227,30 @@ test('nobody else can start a sync', async () => {
   expect((await server.run()).status).toBe(409);
   expect(server.toSplitwise()).toEqual([]);
   expect(server.saved()).toEqual([]);
+});
+
+test('the schedule can start a sync with its own token', async () => {
+  const server = pretendServer(many);
+  const answer = await server.run('', 'sw-key', {
+    'x-schedule-token': 'right',
+  });
+  expect(answer.status).toBe(200);
+  expect(server.saved()).toMatchObject([{ target_user: 'anna' }]);
+});
+
+test('a wrong token, or none at all, starts nothing', async () => {
+  const server = pretendServer(many);
+  const run = async (headers: Record<string, string>) =>
+    (await server.run('', 'sw-key', headers)).status;
+  expect(await run({ 'x-schedule-token': 'wrong' })).toBe(403);
+  // A wrong token is not rescued by anything else.
+  expect(
+    await run({ 'x-schedule-token': 'wrong', Authorization: 'Bearer good' }),
+  ).toBe(403);
+  expect(await run({})).toBe(401);
+  server.setConnection({ start_date: '2027-01-01', is_connected: false });
+  expect(await run({ 'x-schedule-token': 'right' })).toBe(409);
+  expect(server.toSplitwise()).toEqual([]);
 });
 
 const status = (code: number, headers = {}) =>

@@ -103,6 +103,12 @@ export function SplitwisePage() {
               : 'Not synced yet'
             : `Imports your share of expenses from ${formatMediumDate(startDate)} on. Nothing in Splitwise is ever changed.`}
         </p>
+        {isConnected && (
+          <p className="px-1 text-sm text-ink-muted">
+            It also syncs by itself every 6 hours. New expenses wait here until
+            you review them.
+          </p>
+        )}
         <FormError message={problem} />
         <button
           type="button"

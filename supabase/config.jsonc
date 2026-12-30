@@ -458,8 +458,9 @@
 
   "functions": {
     "splitwise-sync": {
-      // Only a signed-in user reaches the function, which then checks the rest.
-      "verify_jwt": true,
+      // The function checks every request itself: a signed-in user or the token
+      // of the schedule, which is not a user and has no session.
+      "verify_jwt": false,
       "import_map": "./functions/splitwise-sync/deno.json",
     },
   },

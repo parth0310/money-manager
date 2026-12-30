@@ -1,4 +1,4 @@
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { convertExpense, type Change } from './convert.ts';
 import {
   readExpenses,
@@ -28,13 +28,17 @@ const answer = (status: number, body: object) =>
 const refuse = (status: number, code: string) => answer(status, { code });
 
 interface Connection {
+  user_id: string;
   start_date: string;
   is_connected: boolean;
   last_sync_at: string | null;
 }
 
 /** A small overlap makes sure that nothing falls between two syncs. */
-function filterSince({ start_date, last_sync_at }: Connection) {
+function filterSince({
+  start_date,
+  last_sync_at,
+}: Pick<Connection, 'start_date' | 'last_sync_at'>) {
   return last_sync_at
     ? {
         updated_after: new Date(Date.parse(last_sync_at) - HOUR).toISOString(),
@@ -69,6 +73,46 @@ function convertAll(expenses: unknown[], userId: number) {
   return { changes: [...changes.values()], failed };
 }
 
+/** Decides whose expenses to copy, or refuses the request. */
+async function findConnection(
+  request: Request,
+  config: Config,
+  server: SupabaseClient,
+): Promise<Connection | Response> {
+  const columns = 'user_id, start_date, is_connected, last_sync_at';
+  const scheduleToken = request.headers.get('x-schedule-token');
+  if (scheduleToken) {
+    // The database asks every 6 hours. It also checks its own token.
+    const { data, error } = await server
+      .rpc('scheduled_sync_connection', { token: scheduleToken })
+      .maybeSingle<Connection>();
+    if (error) return refuse(500, 'sync_failed');
+    if (!data) return refuse(403, 'not_allowed');
+    return data.is_connected ? data : refuse(409, 'not_connected');
+  }
+
+  const token = (request.headers.get('Authorization') ?? '').replace(
+    /^Bearer /i,
+    '',
+  );
+  if (!token) return refuse(401, 'session_not_found');
+  // Acts as the person who asks, so the database shows only their own rows.
+  const caller = createClient(config.supabaseUrl, config.publishableKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  const { data: signedIn } = await caller.auth.getUser(token);
+  if (!signedIn.user) return refuse(401, 'session_not_found');
+  const { data, error } = await caller
+    .from('splitwise_connections')
+    .select(columns)
+    .eq('user_id', signedIn.user.id)
+    .maybeSingle<Connection>();
+  if (error) return refuse(500, 'sync_failed');
+  if (!data) return refuse(403, 'not_allowed');
+  return data.is_connected ? data : refuse(409, 'not_connected');
+}
+
 /** Copies new and changed expenses from Splitwise for the owner of the key. */
 export async function handleSync(
   request: Request,
@@ -77,30 +121,12 @@ export async function handleSync(
   if (request.method === 'OPTIONS') return new Response(null, { headers });
   if (request.method !== 'POST') return refuse(405, 'wrong_method');
   const startedAt = new Date().toISOString();
-  const token = (request.headers.get('Authorization') ?? '').replace(
-    /^Bearer /i,
-    '',
-  );
   const auth = { persistSession: false, autoRefreshToken: false };
-  // Acts as the person who asks, so the database shows only their own rows.
-  const caller = createClient(config.supabaseUrl, config.publishableKey, {
-    auth,
-    global: { headers: { Authorization: `Bearer ${token}` } },
-  });
-  const { data: signedIn } = await caller.auth.getUser(token);
-  if (!signedIn.user) return refuse(401, 'session_not_found');
-  const userId = signedIn.user.id;
-
-  const { data: connection, error } = await caller
-    .from('splitwise_connections')
-    .select('start_date, is_connected, last_sync_at')
-    .eq('user_id', userId)
-    .maybeSingle<Connection>();
-  if (error) return refuse(500, 'sync_failed');
-  if (!connection) return refuse(403, 'not_allowed');
-  if (!connection.is_connected) return refuse(409, 'not_connected');
-
   const server = createClient(config.supabaseUrl, config.secretKey, { auth });
+  const found = await findConnection(request, config, server);
+  if (found instanceof Response) return found;
+  const { user_id: userId, ...connection } = found;
+
   const save = (changes: Change[], failed: number, problem: string | null) =>
     server.rpc('apply_splitwise', {
       target_user: userId,
