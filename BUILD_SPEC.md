@@ -257,7 +257,7 @@ The sections above are the original plan. Where a decision below differs, the de
 | 3 Core app | Finished |
 | 4 Export, backup and PWA | Finished |
 | 5 Everyday extras | Finished |
-| 6 Splitwise | "Sync now" and the review list are live. The sync every 6 hours is built and tested, but not switched on yet |
+| 6 Splitwise | Finished: "Sync now", the review list and a sync every 6 hours |
 | 7 Notifications (optional) | Not started, needs an approved plan |
 
 **Transactions (3.1)**

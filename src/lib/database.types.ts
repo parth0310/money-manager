@@ -575,6 +575,15 @@ export type Database = {
         Args: { decision: string; import_id: string };
         Returns: undefined;
       };
+      scheduled_sync_connection: {
+        Args: { token: string };
+        Returns: {
+          is_connected: boolean;
+          last_sync_at: string;
+          start_date: string;
+          user_id: string;
+        }[];
+      };
       set_up_user: { Args: { display_name: string }; Returns: undefined };
     };
     Enums: {
