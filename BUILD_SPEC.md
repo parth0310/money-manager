@@ -258,7 +258,7 @@ The sections above are the original plan. Where a decision below differs, the de
 | 4 Export, backup and PWA | Finished |
 | 5 Everyday extras | Finished |
 | 6 Splitwise | Finished: "Sync now", the review list and a sync every 6 hours |
-| 7 Notifications (optional) | Built and tested, but not switched on yet |
+| 7 Notifications (optional) | Live. A real message on the iPhone still has to be checked |
 
 **Transactions (3.1)**
 - Views: Daily (one day), Monthly (entries grouped by day, the default), Yearly (what each month added) and Calendar
