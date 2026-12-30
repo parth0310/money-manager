@@ -10,7 +10,8 @@ import {
   secondaryButton,
 } from '../components/styles';
 import { Summary } from '../components/Summary';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { useAction } from '../data/useAction';
 import { AccountIcon } from '../features/accounts/AccountIcon';
 import {
   ACCOUNT_TYPES,
@@ -29,7 +30,8 @@ interface AccountGroupProps {
 
 function AccountGroup(props: AccountGroupProps) {
   const { title, accounts, balances, isReordering } = props;
-  const { moveAccount } = useDemo();
+  const { moveAccount } = useBook();
+  const { runQuietly } = useAction();
   if (accounts.length === 0) return null;
 
   return (
@@ -57,7 +59,7 @@ function AccountGroup(props: AccountGroupProps) {
                     isFirst={index === 0}
                     isLast={index === accounts.length - 1}
                     onMove={(direction) => {
-                      moveAccount(account.id, direction);
+                      runQuietly(() => moveAccount(account.id, direction));
                     }}
                   />
                 </div>
@@ -90,7 +92,7 @@ function AccountGroup(props: AccountGroupProps) {
 }
 
 export function AccountsPage() {
-  const { accounts, entries } = useDemo();
+  const { accounts, entries } = useBook();
   const [isReordering, setIsReordering] = useState(false);
   const balances = new Map(
     accounts.map((account) => [account.id, accountBalance(account, entries)]),

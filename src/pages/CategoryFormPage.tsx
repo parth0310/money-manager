@@ -3,6 +3,7 @@ import { useParams } from 'react-router';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState } from '../components/states';
 import {
@@ -14,21 +15,30 @@ import {
 import { useToast } from '../components/Toast';
 import { useGoBack } from '../components/useGoBack';
 import { useQueryState } from '../components/useQueryState';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { submitLabel, useAction } from '../data/useAction';
 import {
   CATEGORY_COLORS,
   CATEGORY_ICONS,
   type Category,
 } from '../lib/categories';
+import { nextSortOrder } from '../lib/lists';
 
 const choiceClass =
   'grid min-h-14 cursor-pointer place-items-center rounded-xl border border-line hover:bg-brand-soft has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand';
 
 export function CategoryFormPage() {
   const { id } = useParams();
-  const { categories } = useDemo();
+  return <CategoryById key={id ?? 'new'} id={id} />;
+}
+
+function CategoryById({ id }: { id: string | undefined }) {
+  const { categories } = useBook();
   const { oneOf } = useQueryState();
-  const category = categories.find((item) => item.id === id);
+  // Kept while editing, so a refresh in the background cannot close the form.
+  const [category] = useState(() => categories.find((item) => item.id === id));
+  // Stays the same when saving is repeated, so there is never a duplicate.
+  const [newId] = useState(() => crypto.randomUUID());
 
   if (id && !category) {
     return (
@@ -40,15 +50,15 @@ export function CategoryFormPage() {
   }
   return (
     <CategoryForm
-      key={id}
       isNew={!category}
       initial={
         category ?? {
-          id: '',
+          id: newId,
           name: '',
           kind: oneOf('kind', ['expense', 'income'], 'expense'),
           icon: 'other',
           color: 'teal',
+          sortOrder: nextSortOrder(categories),
           archived: false,
         }
       }
@@ -58,7 +68,8 @@ export function CategoryFormPage() {
 
 function CategoryForm(props: { initial: Category; isNew: boolean }) {
   const { initial, isNew } = props;
-  const { saveCategory } = useDemo();
+  const { saveCategory } = useBook();
+  const { run, isBusy, problem } = useAction();
   const showToast = useToast();
   const goBack = useGoBack('/more/categories');
   const [draft, setDraft] = useState(initial);
@@ -80,13 +91,11 @@ function CategoryForm(props: { initial: Category; isNew: boolean }) {
             setError('Enter a name');
             return;
           }
-          saveCategory({
-            ...draft,
-            name,
-            id: isNew ? crypto.randomUUID() : draft.id,
+          void run(() => saveCategory({ ...draft, name })).then((isDone) => {
+            if (!isDone) return;
+            showToast(isNew ? 'Category added' : 'Changes saved');
+            goBack();
           });
-          showToast(isNew ? 'Category added' : 'Changes saved');
-          goBack();
         }}
       >
         <Field label="Name" error={error}>
@@ -144,8 +153,17 @@ function CategoryForm(props: { initial: Category; isNew: boolean }) {
             ))}
           </div>
         </fieldset>
-        <button type="submit" className={`${primaryButton} w-full`}>
-          {isNew ? 'Add category' : 'Save changes'}
+        <FormError message={problem} />
+        <button
+          type="submit"
+          disabled={isBusy}
+          className={`${primaryButton} w-full`}
+        >
+          {submitLabel(
+            isNew ? 'Add category' : 'Save changes',
+            isBusy,
+            problem,
+          )}
         </button>
       </form>
       {!isNew && <CategoryActions category={initial} onDone={goBack} />}
@@ -155,7 +173,8 @@ function CategoryForm(props: { initial: Category; isNew: boolean }) {
 
 function CategoryActions(props: { category: Category; onDone: () => void }) {
   const { category, onDone } = props;
-  const { categories, saveCategory, mergeCategory } = useDemo();
+  const { categories, saveCategory, mergeCategory } = useBook();
+  const { run, isBusy, problem } = useAction();
   const showToast = useToast();
   const [targetId, setTargetId] = useState('');
   const [isMerging, setIsMerging] = useState(false);
@@ -163,15 +182,21 @@ function CategoryActions(props: { category: Category; onDone: () => void }) {
 
   return (
     <div className="mt-6 space-y-5 border-t border-line pt-5">
+      <FormError message={problem} />
       <button
         type="button"
+        disabled={isBusy}
         className={`${secondaryButton} w-full`}
         onClick={() => {
-          saveCategory({ ...category, archived: !category.archived });
-          showToast(
-            category.archived ? 'Category restored' : 'Category archived',
-          );
-          onDone();
+          void run(() =>
+            saveCategory({ ...category, archived: !category.archived }),
+          ).then((isDone) => {
+            if (!isDone) return;
+            showToast(
+              category.archived ? 'Category restored' : 'Category archived',
+            );
+            onDone();
+          });
         }}
       >
         {category.archived ? 'Restore category' : 'Archive category'}
@@ -224,9 +249,13 @@ function CategoryActions(props: { category: Category; onDone: () => void }) {
         }}
         onConfirm={() => {
           setIsMerging(false);
-          onDone();
-          mergeCategory(category.id, targetId);
-          showToast('Categories merged');
+          void run(() => mergeCategory(category.id, targetId)).then(
+            (isDone) => {
+              if (!isDone) return;
+              onDone();
+              showToast('Categories merged');
+            },
+          );
         }}
       />
     </div>

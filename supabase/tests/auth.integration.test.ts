@@ -1,8 +1,11 @@
 // Runs on GitHub against a real, empty Supabase server that is thrown away
 // afterwards. It proves what the pretend server in src/test only assumes.
 import { createClient } from '@supabase/supabase-js';
+import { QueryClient } from '@tanstack/react-query';
 import { beforeAll, expect, test } from 'vitest';
 import { resetPassword } from '../../scripts/reset-password';
+import { createActions } from '../../src/data/actions';
+import { fetchBook } from '../../src/data/book';
 import type { Database } from '../../src/lib/database.types';
 
 function setting(name: string): string {
@@ -103,6 +106,65 @@ test('two signed-in users see only their own data', async () => {
     .eq('user_id', anna.user.id)
     .select();
   expect(changed).toEqual([]);
+});
+
+test('loads all of more than 1,000 entries, and saves changes for real', async () => {
+  const { device, user } = await signIn(ANNA);
+  const { accounts, categories } = await fetchBook(device);
+  const [cash, bank] = accounts;
+  const [rent, groceries] = categories.filter(({ kind }) => kind === 'expense');
+  if (!cash || !bank || !rent || !groceries) throw new Error('No starter data');
+
+  const { error } = await device.from('transactions').insert(
+    Array.from({ length: 2345 }, (_, index) => ({
+      type: 'expense',
+      amount_cents: 1,
+      date: `2026-01-${String((index % 28) + 1).padStart(2, '0')}`,
+      category_id: rent.id,
+      account_id: cash.id,
+    })),
+  );
+  expect(error).toBeNull();
+  const { entries } = await fetchBook(device);
+  expect(new Set(entries.map(({ id }) => id)).size).toBe(2345);
+
+  const actions = createActions(device, new QueryClient(), user.id);
+  const base = { date: '2026-02-01', title: 'Test', note: '', amountCents: 5 };
+  const transfer = {
+    ...base,
+    id: crypto.randomUUID(),
+    type: 'transfer' as const,
+    accountId: cash.id,
+    toAccountId: bank.id,
+  };
+  await actions.saveEntry(transfer);
+  await actions.saveEntry(transfer);
+  expect((await fetchBook(device)).entries[0]).toEqual(transfer);
+  await actions.deleteEntry(transfer.id);
+  expect((await fetchBook(device)).entries).toHaveLength(2345);
+  await expect(actions.deleteAccount(bank.id)).rejects.toMatchObject({
+    code: '23503',
+  });
+
+  await actions.mergeCategory(rent.id, groceries.id);
+  await actions.saveCategory({ ...groceries, name: 'Food', archived: true });
+  await actions.saveAccount({ ...bank, startingBalanceCents: -500 });
+  await actions.setMonthStartDay(25);
+  await actions.setTheme('dark');
+  const book = await fetchBook(device);
+  expect(
+    book.entries.every(
+      (entry) => entry.type !== 'transfer' && entry.categoryId === groceries.id,
+    ),
+  ).toBe(true);
+  expect(book.categories.some(({ id }) => id === rent.id)).toBe(false);
+  expect(book.categories).toContainEqual({
+    ...groceries,
+    name: 'Food',
+    archived: true,
+  });
+  expect(book.accounts).toContainEqual({ ...bank, startingBalanceCents: -500 });
+  expect(book.settings).toMatchObject({ monthStartDay: 25, theme: 'dark' });
 });
 
 test('changing the password signs out the other devices', async () => {

@@ -3,7 +3,7 @@ import { AddEntryButton } from '../components/AddEntryButton';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState } from '../components/states';
 import { Summary } from '../components/Summary';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
 import { EntryList } from '../features/entries/EntryList';
 import { accountBalance } from '../lib/accounts';
 import { usesAccount } from '../lib/entries';
@@ -11,7 +11,7 @@ import { formatEuro } from '../lib/money';
 
 export function AccountPage() {
   const { id = '' } = useParams();
-  const { accounts, entries } = useDemo();
+  const { accounts, entries } = useBook();
   const account = accounts.find((item) => item.id === id);
 
   if (!account) {

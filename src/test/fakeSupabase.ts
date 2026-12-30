@@ -3,16 +3,23 @@
  * tests, so they never touch the real project. It covers only what the app
  * asks for. The real server is tested in supabase/tests.
  */
+import { getInventedHistory } from './inventedEntries';
+import { INVENTED_ACCOUNTS, INVENTED_CATEGORIES } from './inventedLists';
+
 export const FAKE_URL = 'https://supabase.test';
 export const PASSWORD = 'invented-password-1';
+/** The invented entries end on this day. */
+export const TODAY = '2026-12-29';
 
 interface FakeUser {
   id: string;
   email: string;
   password: string;
   passwordSet: boolean;
-  name: string | null;
 }
+
+type Value = string | number | null;
+type Row = Record<string, Value>;
 
 export interface FakeRequest {
   method: string;
@@ -24,29 +31,83 @@ export interface FakeRequest {
 interface FakeResponse {
   status: number;
   body: unknown;
+  headers?: Record<string, string>;
 }
 
-const INVALID = {
-  error_code: 'invalid_credentials',
-  message: 'Invalid login credentials',
-};
+const ANNA = 'aaaaaaaa-0000-0000-0000-000000000000';
+const BEN = 'bbbbbbbb-0000-0000-0000-000000000000';
+const done: FakeResponse = { status: 204, body: null };
+
+const failed = (status: number, code: string): FakeResponse => ({
+  status,
+  body: { code, message: code },
+});
+
+function createTables(): Record<string, Row[]> {
+  const own = { user_id: ANNA, created_at: '2026-01-01T00:00:00Z' };
+  return {
+    settings: [
+      {
+        ...own,
+        id: 'settings-anna',
+        display_name: 'Anna',
+        month_start_day: 1,
+        theme: 'light',
+        last_account_id: 'card',
+      },
+    ],
+    accounts: INVENTED_ACCOUNTS.map((account, index) => ({
+      ...own,
+      id: account.id,
+      name: account.name,
+      type: account.type,
+      starting_balance_cents: account.startingBalanceCents,
+      sort_order: index + 1,
+      archived_at: null,
+    })),
+    categories: INVENTED_CATEGORIES.map((category, index) => ({
+      ...own,
+      id: category.id,
+      name: category.name,
+      kind: category.kind,
+      icon: category.icon,
+      color: category.color,
+      sort_order: index + 1,
+      archived_at: null,
+    })),
+    transactions: getInventedHistory(TODAY).map((entry) => ({
+      ...own,
+      id: entry.id,
+      type: entry.type,
+      amount_cents: entry.amountCents,
+      date: entry.date,
+      title: entry.title,
+      note: entry.note,
+      account_id: entry.accountId,
+      category_id: entry.type === 'transfer' ? null : entry.categoryId,
+      to_account_id: entry.type === 'transfer' ? entry.toAccountId : null,
+      deleted_at: null,
+    })),
+  };
+}
 
 export class FakeSupabase {
   isDown = false;
+  /** The most rows in one answer, as on the real server. */
+  maxRows = 1000;
+  tables = createTables();
   users: FakeUser[] = [
     {
-      id: 'aaaaaaaa-0000-0000-0000-000000000000',
+      id: ANNA,
       email: 'anna@example.com',
       password: PASSWORD,
       passwordSet: true,
-      name: 'Anna',
     },
     {
-      id: 'bbbbbbbb-0000-0000-0000-000000000000',
+      id: BEN,
       email: 'ben@example.com',
       password: 'temporary-password',
       passwordSet: false,
-      name: null,
     },
   ];
   private tokens = new Map<string, FakeUser>();
@@ -69,6 +130,11 @@ export class FakeSupabase {
     this.tokens.clear();
   }
 
+  /** The rows of one table, as they are saved. */
+  rows(table: string): Row[] {
+    return this.tables[table] ?? [];
+  }
+
   private describe(user: FakeUser) {
     return {
       id: user.id,
@@ -81,11 +147,30 @@ export class FakeSupabase {
     };
   }
 
-  handle({ method, url, authorization, body }: FakeRequest): FakeResponse {
+  handle(request: FakeRequest): FakeResponse {
     if (this.isDown) return { status: 503, body: { message: 'Down' } };
-    const { pathname, searchParams } = new URL(url);
-    const data = (body ? JSON.parse(body) : {}) as Record<string, string>;
+    const url = new URL(request.url);
+    const data: unknown = request.body ? JSON.parse(request.body) : {};
+    const [, area = '', , ...path] = url.pathname.split('/');
+    const user = this.tokens.get(request.authorization.replace('Bearer ', ''));
 
+    if (area === 'auth') {
+      return this.handleAuth(request, url, data as Record<string, string>);
+    }
+    if (!user) return failed(401, 'PGRST301');
+    if (path[0] === 'rpc') return this.handleFunction(user, path[1], data);
+    return this.handleTable(user, request.method, path[0] ?? '', url, data);
+  }
+
+  private handleAuth(
+    { method, authorization }: FakeRequest,
+    { pathname, searchParams }: URL,
+    data: Record<string, string>,
+  ): FakeResponse {
+    const refused = (status: number, code: string) => ({
+      status,
+      body: { error_code: code, message: code },
+    });
     if (pathname === '/auth/v1/token') {
       const user =
         searchParams.get('grant_type') === 'password'
@@ -95,53 +180,163 @@ export class FakeSupabase {
           : this.tokens.get(data.refresh_token ?? '');
       return user
         ? { status: 200, body: this.createSession(user) }
-        : { status: 400, body: INVALID };
+        : refused(400, 'invalid_credentials');
     }
-
     const token = authorization.replace('Bearer ', '');
     const user = this.tokens.get(token);
-    if (!user) {
-      return pathname.startsWith('/auth')
-        ? {
-            status: 403,
-            body: { error_code: 'session_not_found', message: '' },
-          }
-        : { status: 401, body: { code: 'PGRST301', message: '' } };
+    if (!user) return refused(403, 'session_not_found');
+
+    if (method === 'PUT') {
+      if (data.password === user.password) return refused(422, 'same_password');
+      user.password = data.password ?? user.password;
+      user.passwordSet = true;
+      return { status: 200, body: this.describe(user) };
     }
-    switch (`${method} ${pathname}`) {
-      case 'PUT /auth/v1/user':
-        if (data.password === user.password) {
-          return {
-            status: 422,
-            body: { error_code: 'same_password', message: '' },
-          };
+    const isAll = searchParams.get('scope') === 'global';
+    for (const [key, owner] of this.tokens) {
+      if (key === token || (isAll && owner === user)) this.tokens.delete(key);
+    }
+    return done;
+  }
+
+  private handleFunction(
+    user: FakeUser,
+    name: string | undefined,
+    data: unknown,
+  ): FakeResponse {
+    const args = data as Record<string, string> & { ids?: string[] };
+    const isOwn = (row: Row) => row.user_id === user.id;
+    switch (name) {
+      case 'set_up_user':
+        this.insert(user, 'settings', {
+          id: 'settings-ben',
+          display_name: args.display_name ?? '',
+          month_start_day: 1,
+          theme: 'light',
+          last_account_id: null,
+        });
+        this.insert(user, 'accounts', {
+          id: 'ben-bank',
+          name: 'Bank',
+          type: 'bank',
+          starting_balance_cents: 0,
+          sort_order: 1,
+          archived_at: null,
+        });
+        this.insert(user, 'categories', {
+          id: 'ben-rent',
+          name: 'Rent',
+          kind: 'expense',
+          icon: 'home',
+          color: 'teal',
+          sort_order: 1,
+          archived_at: null,
+        });
+        return done;
+      case 'delete_my_user':
+        this.users = this.users.filter((other) => other !== user);
+        this.endAllSessions();
+        return done;
+      case 'order_accounts':
+      case 'order_categories':
+        for (const row of this.rows(name.replace('order_', '')).filter(isOwn)) {
+          row.sort_order = (args.ids ?? []).indexOf(String(row.id)) + 1;
         }
-        user.password = data.password ?? user.password;
-        user.passwordSet = true;
-        return { status: 200, body: this.describe(user) };
-      case 'POST /auth/v1/logout':
-        for (const [key, owner] of this.tokens) {
-          const isAll = searchParams.get('scope') === 'global';
-          if (key === token || (isAll && owner === user)) {
-            this.tokens.delete(key);
+        return done;
+      case 'merge_category':
+        for (const row of this.rows('transactions').filter(isOwn)) {
+          if (row.category_id === args.from_id) {
+            row.category_id = args.into_id ?? null;
           }
         }
-        return { status: 204, body: null };
-      case 'GET /rest/v1/settings':
+        this.tables.categories = this.rows('categories').filter(
+          (row) => row.id !== args.from_id,
+        );
+        return done;
+      default:
+        return failed(404, `No function ${name ?? ''}`);
+    }
+  }
+
+  private insert(user: FakeUser, table: string, row: Row) {
+    this.rows(table).push({
+      user_id: user.id,
+      created_at: new Date().toISOString(),
+      ...row,
+    });
+  }
+
+  private handleTable(
+    user: FakeUser,
+    method: string,
+    table: string,
+    { searchParams }: URL,
+    data: unknown,
+  ): FakeResponse {
+    const filters = [...searchParams].filter(
+      ([key]) => !['select', 'order', 'limit', 'columns'].includes(key),
+    );
+    const matches = (row: Row) =>
+      row.user_id === user.id &&
+      filters.every(([key, filter]) => {
+        const [operator, ...rest] = filter.split('.');
+        const wanted = rest.join('.');
+        const value = row[key] ?? null;
+        if (operator === 'is') return value === null;
+        if (operator === 'gt') return String(value) > wanted;
+        return String(value) === wanted;
+      });
+    const found = this.rows(table).filter(matches);
+
+    switch (method) {
+      case 'GET': {
+        const order = (searchParams.get('order') ?? 'id')
+          .split(',')
+          .map((part) => part.split('.')[0] ?? '');
+        const sorted = found.sort((a, b) => {
+          for (const key of order) {
+            const [x, y] = [a[key] ?? '', b[key] ?? ''];
+            if (x !== y) return x < y ? -1 : 1;
+          }
+          return 0;
+        });
+        const limit = Number(searchParams.get('limit') ?? this.maxRows);
+        const page = sorted.slice(0, Math.min(limit, this.maxRows));
         return {
           status: 200,
-          body: user.name === null ? [] : [{ display_name: user.name }],
+          body: page,
+          headers: {
+            'content-range': `0-${page.length - 1}/${found.length}`,
+          },
         };
-      case 'PATCH /rest/v1/settings':
-      case 'POST /rest/v1/rpc/set_up_user':
-        user.name = data.display_name ?? null;
-        return { status: 204, body: null };
-      case 'POST /rest/v1/rpc/delete_my_user':
-        this.users = this.users.filter((u) => u !== user);
-        this.endAllSessions();
-        return { status: 204, body: null };
+      }
+      case 'POST':
+        for (const row of [data].flat() as Row[]) {
+          const existing = this.rows(table).find(({ id }) => id === row.id);
+          if (existing) Object.assign(existing, row);
+          else this.insert(user, table, row);
+        }
+        return { status: 201, body: null };
+      case 'PATCH':
+        for (const row of found) Object.assign(row, data);
+        return done;
+      case 'DELETE': {
+        const isUsed = this.rows('transactions').some((entry) =>
+          found.some(
+            ({ id }) =>
+              id === entry.account_id ||
+              id === entry.to_account_id ||
+              id === entry.category_id,
+          ),
+        );
+        if (isUsed) return failed(409, '23503');
+        this.tables[table] = this.rows(table).filter(
+          (row) => !found.includes(row),
+        );
+        return done;
+      }
       default:
-        return { status: 404, body: { message: `${method} ${pathname}` } };
+        return failed(405, method);
     }
   }
 }

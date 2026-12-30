@@ -3,7 +3,6 @@ import {
   DatabaseBackup,
   FileSpreadsheet,
   Shapes,
-  TriangleAlert,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -12,8 +11,11 @@ import { Field } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { cardClass, selectClass, secondaryButton } from '../components/styles';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { useAction } from '../data/useAction';
 import { useAuth } from '../features/auth/context';
+import { formatRange, monthOf } from '../lib/dates';
+import { rangeOfMonth } from '../lib/periods';
 
 function MenuLink(props: {
   to: string;
@@ -42,8 +44,13 @@ function MenuLink(props: {
 }
 
 export function MorePage() {
-  const { theme, setTheme, monthStartDay, setMonthStartDay } = useDemo();
+  const { runQuietly } = useAction();
+  const { today, theme, setTheme, monthStartDay, setMonthStartDay } = useBook();
   const { displayName, signOut } = useAuth();
+  const january = rangeOfMonth(
+    { year: monthOf(today).year, month: 1 },
+    monthStartDay,
+  );
 
   return (
     <div className="mx-auto max-w-xl space-y-6">
@@ -65,13 +72,13 @@ export function MorePage() {
           to="/more/export"
           icon={FileSpreadsheet}
           title="Export"
-          text="Excel or CSV"
+          text="Coming in the next phase"
         />
         <MenuLink
           to="/more/backup"
           icon={DatabaseBackup}
           title="Backup and restore"
-          text="Last backup 12 days ago"
+          text="Coming in the next phase"
         />
       </ul>
 
@@ -89,19 +96,26 @@ export function MorePage() {
               { value: 'system', label: 'System' },
             ]}
             value={theme}
-            onChange={setTheme}
+            onChange={(next) => {
+              runQuietly(() => setTheme(next));
+            }}
           />
         </div>
         <Field
           label="First day of the month"
-          hint="For example the day your salary arrives. In this preview, months still start on the 1st."
+          hint={
+            monthStartDay === 1
+              ? 'For example the day your salary arrives.'
+              : `Each month is named after the day it starts. January is ${formatRange(january.from, january.to)}.`
+          }
         >
           {(field) => (
             <select
               {...field}
               value={monthStartDay}
               onChange={(event) => {
-                setMonthStartDay(Number(event.target.value));
+                const day = Number(event.target.value);
+                runQuietly(() => setMonthStartDay(day));
               }}
               className={selectClass}
             >
@@ -115,14 +129,6 @@ export function MorePage() {
         </Field>
       </section>
 
-      <ul className={cardClass}>
-        <MenuLink
-          to="/more/states"
-          icon={TriangleAlert}
-          title="Loading and error screens"
-          text="Only in this design preview"
-        />
-      </ul>
       <button
         type="button"
         className={`${secondaryButton} w-full`}

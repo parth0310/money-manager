@@ -1,3 +1,17 @@
+/** Replaces the item with the same id, or adds it at the end. */
+export function upsertById<T extends { id: string }>(
+  items: readonly T[],
+  item: T,
+): T[] {
+  return items.some(({ id }) => id === item.id)
+    ? items.map((existing) => (existing.id === item.id ? item : existing))
+    : [...items, item];
+}
+
+/** The place after the last item. */
+export const nextSortOrder = (items: readonly { sortOrder: number }[]) =>
+  Math.max(0, ...items.map(({ sortOrder }) => sortOrder)) + 1;
+
 /** Swaps an item with the nearest item before or after it in the same group. */
 export function moveWithinGroup<T extends { id: string }>(
   items: readonly T[],

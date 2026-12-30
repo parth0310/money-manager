@@ -8,7 +8,7 @@ import {
 } from '../lib/dates';
 import type { Entry } from '../lib/entries';
 
-// Invented data for the design phase. Phase 3 replaces it with real entries.
+// Invented data for the tests. It never reaches a real account.
 type Template = [
   day: number,
   type: Entry['type'],
@@ -66,7 +66,7 @@ const ONE_OFFS: Partial<Record<number, Template>> = {
 };
 
 /** The same month always gets the same entries. Future days stay empty. */
-export function getDemoEntries(month: Month, today: IsoDate): Entry[] {
+export function getInventedEntries(month: Month, today: IsoDate): Entry[] {
   const lastDay = daysInMonth(month);
   const seed = month.year * 12 + month.month;
   const oneOff = ONE_OFFS[month.month];
@@ -94,9 +94,9 @@ export function getDemoEntries(month: Month, today: IsoDate): Entry[] {
 }
 
 /** Every month from January of last year until today. */
-export function getDemoHistory(today: IsoDate): Entry[] {
+export function getInventedHistory(today: IsoDate): Entry[] {
   const { year, month } = monthOf(today);
   return Array.from({ length: 12 + month }, (_, index) =>
-    getDemoEntries(addMonths({ year: year - 1, month: 1 }, index), today),
+    getInventedEntries(addMonths({ year: year - 1, month: 1 }, index), today),
   ).flat();
 }

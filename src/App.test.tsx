@@ -1,8 +1,9 @@
 import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { App } from './App';
 import { SESSION_KEY } from './lib/supabase';
+import { answerFetchWith } from './test/fakeFetch';
 import { FakeSupabase } from './test/fakeSupabase';
 
 beforeEach(() => {
@@ -11,18 +12,7 @@ beforeEach(() => {
     SESSION_KEY,
     JSON.stringify({ ...server.createSession(), expires_at: 4_000_000_000 }),
   );
-  vi.stubGlobal('fetch', async (input: RequestInfo, init?: RequestInit) => {
-    const request = new Request(input, init);
-    const { status, body } = server.handle({
-      method: request.method,
-      url: request.url,
-      authorization: request.headers.get('authorization') ?? '',
-      body: await request.text(),
-    });
-    return new Response(body === null ? null : JSON.stringify(body), {
-      status,
-    });
-  });
+  answerFetchWith(server);
 });
 
 test.each([

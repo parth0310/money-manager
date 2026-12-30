@@ -11,7 +11,8 @@ import {
   secondaryButton,
 } from '../components/styles';
 import { useQueryState } from '../components/useQueryState';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { useAction } from '../data/useAction';
 import type { Category } from '../lib/categories';
 
 interface CategoryListProps {
@@ -20,7 +21,8 @@ interface CategoryListProps {
 }
 
 function CategoryList({ categories, isReordering }: CategoryListProps) {
-  const { moveCategory } = useDemo();
+  const { moveCategory } = useBook();
+  const { runQuietly } = useAction();
   return (
     <ul className={cardClass}>
       {categories.map((category, index) => {
@@ -43,7 +45,7 @@ function CategoryList({ categories, isReordering }: CategoryListProps) {
                   isFirst={index === 0}
                   isLast={index === categories.length - 1}
                   onMove={(direction) => {
-                    moveCategory(category.id, direction);
+                    runQuietly(() => moveCategory(category.id, direction));
                   }}
                 />
               </div>
@@ -68,7 +70,7 @@ function CategoryList({ categories, isReordering }: CategoryListProps) {
 }
 
 export function CategoriesPage() {
-  const { categories } = useDemo();
+  const { categories } = useBook();
   const { setQuery, oneOf } = useQueryState();
   const [isReordering, setIsReordering] = useState(false);
   const kind = oneOf('kind', ['expense', 'income'], 'expense');

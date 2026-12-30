@@ -6,7 +6,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { EmptyState } from '../components/states';
 import { cardClass, inputClass } from '../components/styles';
 import { Summary } from '../components/Summary';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
 import { PERIODS, useStatsPeriod } from '../features/stats/useStatsPeriod';
 import { inRange, sumEntries } from '../lib/entries';
 import { formatEuro } from '../lib/money';
@@ -18,11 +18,11 @@ const KINDS = [
 ] as const;
 
 export function StatsPage() {
-  const demo = useDemo();
+  const book = useBook();
   const stats = useStatsPeriod();
   const { kind, range, setQuery } = stats;
 
-  const entries = inRange(demo.entries, range);
+  const entries = inRange(book.entries, range);
   const totals = sumEntries(entries);
   const shares = categoryShares(entries, kind);
   const largest = shares[0]?.cents ?? 1;
@@ -34,6 +34,7 @@ export function StatsPage() {
         <div className="flex">
           <PeriodNav
             title={stats.title}
+            detail={stats.detail}
             unit={stats.unit}
             onStep={stats.step}
           />
@@ -99,7 +100,7 @@ export function StatsPage() {
           </h2>
           <ul className={cardClass}>
             {shares.map(({ categoryId, cents, percent }) => {
-              const category = demo.categories.find(
+              const category = book.categories.find(
                 ({ id }) => id === categoryId,
               );
               return (

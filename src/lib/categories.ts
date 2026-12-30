@@ -38,5 +38,6 @@ export interface Category {
   kind: CategoryKind;
   icon: CategoryIconName;
   color: CategoryColor;
+  sortOrder: number;
   archived: boolean;
 }

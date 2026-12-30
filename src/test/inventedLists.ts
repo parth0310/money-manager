@@ -11,10 +11,10 @@ function category(
   name: string,
   icon: CategoryIconName,
 ): Category {
-  return { id, name, kind, icon, color: 'teal', archived: false };
+  return { id, name, kind, icon, color: 'teal', sortOrder: 0, archived: false };
 }
 
-export const DEMO_CATEGORIES: Category[] = [
+export const INVENTED_CATEGORIES: Category[] = [
   category('expense', 'rent', 'Rent', 'home'),
   category('expense', 'groceries', 'Groceries', 'basket'),
   category('expense', 'food-out', 'Food out', 'food'),
@@ -39,10 +39,17 @@ function account(
   type: Account['type'],
   startingBalanceCents: number,
 ): Account {
-  return { id, name, type, startingBalanceCents, archived: false };
+  return {
+    id,
+    name,
+    type,
+    startingBalanceCents,
+    sortOrder: 0,
+    archived: false,
+  };
 }
 
-export const DEMO_ACCOUNTS: Account[] = [
+export const INVENTED_ACCOUNTS: Account[] = [
   account('cash', 'Cash', 'cash', 8000),
   account('bank', 'Bank', 'bank', 150000),
   account('card', 'Card', 'card', -12000),

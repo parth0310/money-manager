@@ -4,6 +4,8 @@ interface PeriodNavProps {
   title: string;
   /** Shown after the title in a lighter style. */
   year?: number;
+  /** The exact dates, when the title alone does not tell them. */
+  detail?: string;
   unit: 'day' | 'week' | 'month' | 'year' | 'range';
   onStep: (direction: -1 | 1) => void;
 }
@@ -11,7 +13,13 @@ interface PeriodNavProps {
 const buttonClass =
   'grid size-11 place-items-center rounded-full text-brand hover:bg-brand-soft';
 
-export function PeriodNav({ title, year, unit, onStep }: PeriodNavProps) {
+export function PeriodNav({
+  title,
+  year,
+  detail,
+  unit,
+  onStep,
+}: PeriodNavProps) {
   return (
     <div className="flex min-w-0 flex-1 items-center justify-between lg:justify-start lg:gap-2">
       <button
@@ -31,6 +39,11 @@ export function PeriodNav({ title, year, unit, onStep }: PeriodNavProps) {
         {title}
         {year !== undefined && (
           <span className="font-normal text-ink-muted"> {year}</span>
+        )}
+        {detail && (
+          <span className="block text-sm font-normal tracking-normal text-ink-muted">
+            {detail}
+          </span>
         )}
       </h2>
       <button

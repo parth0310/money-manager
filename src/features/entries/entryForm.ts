@@ -19,7 +19,12 @@ export const entrySchema = z
         });
       }
     }),
-    date: z.iso.date('Choose a date'),
+    date: z.iso
+      .date('Choose a date')
+      .refine(
+        (date) => date >= '1900-01-01' && date <= '2200-12-31',
+        'Choose a date between 1900 and 2200',
+      ),
     categoryId: z.string(),
     accountId: z.string().min(1, 'Choose an account'),
     toAccountId: z.string(),

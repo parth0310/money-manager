@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { Field } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
+import { PreviewNote } from '../components/PreviewNote';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { inputClass, selectClass, primaryButton } from '../components/styles';
 import { useToast } from '../components/Toast';
-import { NO_FILTERS, useDemo } from '../demo/store';
-import { filterEntries, inRange } from '../lib/entries';
-import { getRange } from '../lib/stats';
+import { useBook } from '../data/context';
+import { filterEntries, inRange, NO_FILTERS } from '../lib/entries';
+import { getRange } from '../lib/periods';
 
 export function ExportPage() {
-  const { today, entries, accounts, categories } = useDemo();
+  const { today, entries, accounts, categories } = useBook();
   const showToast = useToast();
   const [format, setFormat] = useState<'excel' | 'csv'>('excel');
-  const [range, setRange] = useState(() => getRange('year', today));
+  const [range, setRange] = useState(() => getRange('year', today, 1));
   const [accountId, setAccountId] = useState('');
   const [categoryId, setCategoryId] = useState('');
 
@@ -26,6 +27,7 @@ export function ExportPage() {
   return (
     <div className="mx-auto max-w-xl space-y-5">
       <PageHeader title="Export" backTo="/more" />
+      <PreviewNote />
       <SegmentedControl
         label="File type"
         options={[

@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. All other screens still use invented data kept in memory. Current phase: 3 (core money features), waiting for plan approval.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Current phase: 3 (core app), on the branch `phase-3-core`. All screens load and save real data. Only Export and Backup are still previews, until Phase 4. Next: the owner tests with the two test users, then the branch is merged.
 
 ## Design decisions that refine the spec
 
@@ -20,6 +20,7 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 
 - Typed amounts: a dot followed by exactly three digits means thousands (`1.234` is 1234 €). Unclear input such as `1,234` is rejected, never guessed.
 - A negative starting balance is chosen with "Money I owe", because the iPhone number keypad has no minus key.
+- The first day of the month can be changed. A month is named after the day it starts: with 25, January is 25 January to 24 February. In a month that is too short, it starts on the last day.
 - Search covers all entries, not only the month on screen.
 - These approved decisions win where section 3.1 of the spec still describes the older Daily and Monthly views.
 
@@ -40,7 +41,7 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - `src/features/`: parts of a screen
 - `src/components/`: shared parts, such as the navigation
 - `src/lib/`: money, date and total calculations, with tests
-- `src/demo/`: invented data kept in memory (`store.tsx`), replaced in Phase 3
+- `src/data/`: `book.ts` loads all of a user's data, `actions.ts` changes it, and screens use both through `useBook()`
 - `src/config.ts`: the public Supabase URL and key
 - `src/features/auth/`: `AuthGate` shows the app only to a signed-in user who finished the first sign-in
 - `src/test/fakeSupabase.ts`: pretend server for component and browser tests, which must never reach the real project
@@ -65,6 +66,10 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 - Links between tables include `user_id`, so nobody can use another person's rows.
 - A user without a `settings` row has not finished the first sign-in. `set_up_user()` creates the row and the starter data.
 - `delete_my_user()` works only within 5 minutes of entering the password.
+
+- The server sends at most 1,000 rows per request, so entries are always loaded in parts (`fetchBook`).
+- Ids are created on the device and saving is an upsert, so repeating a save never creates a duplicate.
+- Changes to several rows at once go through a database function, such as `merge_category()`.
 
 ## Money rules
 

@@ -16,13 +16,7 @@ import {
 } from './entries';
 import { accountBalance, summarizeBalances, type Account } from './accounts';
 import { moveWithinGroup } from './lists';
-import {
-  categoryShares,
-  categoryTrend,
-  getRange,
-  shiftRange,
-  toPercentages,
-} from './stats';
+import { categoryShares, categoryTrend, toPercentages } from './stats';
 import {
   formatCompactEuro,
   formatEuro,
@@ -155,6 +149,7 @@ test('calculates balances with transfers in both directions', () => {
     name: 'Bank',
     type: 'bank',
     startingBalanceCents: 5000,
+    sortOrder: 1,
     archived: false,
   };
   expect(accountBalance(bank, entries)).toBe(5000 + 10000 - 2550 - 9999);
@@ -176,20 +171,8 @@ test('sums categories without transfers and follows them over six months', () =>
   expect(categoryShares(entries, 'expense')).toEqual([
     { categoryId: 'gym', cents: 2550, percent: 100 },
   ]);
-  const trend = categoryTrend(entries, 'gym', { year: 2026, month: 4 });
+  const trend = categoryTrend(entries, 'gym', { year: 2026, month: 4 }, 1);
   expect(trend.map(({ cents }) => cents)).toEqual([0, 0, 0, 0, 2550, 0]);
-});
-
-test('finds the dates of a period', () => {
-  expect(getRange('week', '2027-01-01')).toEqual({
-    from: '2026-12-28',
-    to: '2027-01-03',
-  });
-  expect(getRange('month', '2028-02-10').to).toBe('2028-02-29');
-  expect(shiftRange({ from: '2026-03-01', to: '2026-03-10' }, -1)).toEqual({
-    from: '2026-02-19',
-    to: '2026-02-28',
-  });
 });
 
 test('combines filters', () => {

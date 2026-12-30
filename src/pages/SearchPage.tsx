@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { Field } from '../components/Field';
 import { PageHeader } from '../components/PageHeader';
 import { inputClass, selectClass, secondaryButton } from '../components/styles';
-import { NO_FILTERS, useDemo } from '../demo/store';
+import { useBook } from '../data/context';
 import { EntryList } from '../features/entries/EntryList';
 import {
   filterEntries,
+  NO_FILTERS,
   sumEntries,
   type EntryFilters,
   type EntryType,
@@ -40,7 +41,7 @@ function AmountFilter(props: {
 }
 
 export function SearchPage() {
-  const { entries, categories, accounts, filters, setFilters } = useDemo();
+  const { entries, categories, accounts, filters, setFilters } = useBook();
   const [resetCount, setResetCount] = useState(0);
   const isActive = Object.values(filters).some(
     (value) => value !== '' && value !== null,

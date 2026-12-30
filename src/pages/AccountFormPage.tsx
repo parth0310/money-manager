@@ -5,6 +5,7 @@ import { useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
 import { PageHeader } from '../components/PageHeader';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { EmptyState } from '../components/states';
@@ -17,9 +18,11 @@ import {
 } from '../components/styles';
 import { useToast } from '../components/Toast';
 import { useGoBack } from '../components/useGoBack';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { submitLabel, useAction } from '../data/useAction';
 import { ACCOUNT_TYPES, type Account } from '../lib/accounts';
 import { usesAccount } from '../lib/entries';
+import { nextSortOrder } from '../lib/lists';
 import { formatEuro, parseEuro, toAmountInput } from '../lib/money';
 
 const accountSchema = z.object({
@@ -43,8 +46,13 @@ type AccountFormValues = z.infer<typeof accountSchema>;
 
 export function AccountFormPage() {
   const { id } = useParams();
-  const { accounts } = useDemo();
-  const account = accounts.find((item) => item.id === id);
+  return <AccountById key={id ?? 'new'} id={id} />;
+}
+
+function AccountById({ id }: { id: string | undefined }) {
+  const { accounts } = useBook();
+  // Kept while editing, so a refresh in the background cannot close the form.
+  const [account] = useState(() => accounts.find((item) => item.id === id));
 
   if (id && !account) {
     return (
@@ -54,11 +62,14 @@ export function AccountFormPage() {
       </div>
     );
   }
-  return <AccountForm key={id} account={account} />;
+  return <AccountForm account={account} />;
 }
 
 function AccountForm({ account }: { account?: Account }) {
-  const { entries, saveAccount, deleteAccount } = useDemo();
+  const { accounts, entries, saveAccount, deleteAccount } = useBook();
+  const { run, runQuietly, isBusy, problem } = useAction();
+  // Stays the same when saving is repeated, so there is never a duplicate.
+  const [id] = useState(() => account?.id ?? crypto.randomUUID());
   const showToast = useToast();
   const navigate = useNavigate();
   const goBack = useGoBack('/accounts');
@@ -86,15 +97,20 @@ function AccountForm({ account }: { account?: Account }) {
   const [side, amount] = useWatch({ control, name: ['side', 'amount'] });
   const cents = parseEuro(amount);
 
-  const save = handleSubmit((values) => {
+  const save = handleSubmit(async (values) => {
     const value = parseEuro(values.amount) ?? 0;
-    saveAccount({
-      id: account?.id ?? crypto.randomUUID(),
-      name: values.name,
-      type: values.type,
-      startingBalanceCents: values.side === 'owe' && value > 0 ? -value : value,
-      archived: account?.archived ?? false,
-    });
+    const isSaved = await run(() =>
+      saveAccount({
+        id,
+        name: values.name,
+        type: values.type,
+        startingBalanceCents:
+          values.side === 'owe' && value > 0 ? -value : value,
+        sortOrder: account?.sortOrder ?? nextSortOrder(accounts),
+        archived: account?.archived ?? false,
+      }),
+    );
+    if (!isSaved) return;
     showToast(account ? 'Changes saved' : 'Account added');
     goBack();
   });
@@ -164,8 +180,17 @@ function AccountForm({ account }: { account?: Account }) {
           }}
         />
 
-        <button type="submit" className={`${primaryButton} w-full`}>
-          {account ? 'Save changes' : 'Add account'}
+        <FormError message={problem} />
+        <button
+          type="submit"
+          disabled={isBusy}
+          className={`${primaryButton} w-full`}
+        >
+          {submitLabel(
+            account ? 'Save changes' : 'Add account',
+            isBusy,
+            problem,
+          )}
         </button>
         {account && (
           <div className="space-y-2 border-t border-line pt-5">
@@ -173,11 +198,15 @@ function AccountForm({ account }: { account?: Account }) {
               type="button"
               className={`${secondaryButton} w-full`}
               onClick={() => {
-                saveAccount({ ...account, archived: !account.archived });
-                showToast(
-                  account.archived ? 'Account restored' : 'Account archived',
-                );
-                void navigate('/accounts', { replace: true });
+                void run(() =>
+                  saveAccount({ ...account, archived: !account.archived }),
+                ).then((isDone) => {
+                  if (!isDone) return;
+                  showToast(
+                    account.archived ? 'Account restored' : 'Account archived',
+                  );
+                  void navigate('/accounts', { replace: true });
+                });
               }}
             >
               {account.archived ? 'Restore account' : 'Archive account'}
@@ -211,10 +240,15 @@ function AccountForm({ account }: { account?: Account }) {
           }}
           onConfirm={() => {
             setIsDeleting(false);
-            void navigate('/accounts', { replace: true });
-            deleteAccount(account.id);
-            showToast('Account deleted', () => {
-              saveAccount(account);
+            void run(() => deleteAccount(account.id), {
+              '23503':
+                'Entries you deleted from this account can still be restored for 30 days. Until then, archive the account instead.',
+            }).then((isDone) => {
+              if (!isDone) return;
+              void navigate('/accounts', { replace: true });
+              showToast('Account deleted', () => {
+                runQuietly(() => saveAccount(account));
+              });
             });
           }}
         />

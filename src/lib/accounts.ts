@@ -16,6 +16,7 @@ export interface Account {
   type: AccountType;
   /** Negative when money is owed, for example on a card. */
   startingBalanceCents: number;
+  sortOrder: number;
   archived: boolean;
 }
 

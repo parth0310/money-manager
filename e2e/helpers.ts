@@ -1,12 +1,12 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page } from '@playwright/test';
-import { FAKE_URL, FakeSupabase } from '../src/test/fakeSupabase';
+import { FAKE_URL, FakeSupabase, TODAY } from '../src/test/fakeSupabase';
 
 /** Answers every request to Supabase with the pretend server. */
 export async function answerWithFakeSupabase(
   page: Page,
+  server = new FakeSupabase(),
 ): Promise<FakeSupabase> {
-  const server = new FakeSupabase();
   await page.route(`${FAKE_URL}/**`, async (route) => {
     const request = route.request();
     const headers = {
@@ -19,7 +19,11 @@ export async function answerWithFakeSupabase(
       await route.fulfill({ status: 204, headers });
       return;
     }
-    const { status, body } = server.handle({
+    const {
+      status,
+      body,
+      headers: extra,
+    } = server.handle({
       method: request.method(),
       url: request.url(),
       authorization: request.headers().authorization ?? '',
@@ -27,7 +31,12 @@ export async function answerWithFakeSupabase(
     });
     await route.fulfill({
       status,
-      headers: { ...headers, 'content-type': 'application/json' },
+      headers: {
+        ...headers,
+        ...extra,
+        'access-control-expose-headers': 'content-range',
+        'content-type': 'application/json',
+      },
       body: body === null ? '' : JSON.stringify(body),
     });
   });
@@ -35,8 +44,12 @@ export async function answerWithFakeSupabase(
 }
 
 /** Opens the app as Anna, who has finished the first sign-in. */
-export async function startSignedIn(page: Page): Promise<FakeSupabase> {
-  const server = await answerWithFakeSupabase(page);
+export async function startSignedIn(
+  page: Page,
+  existing?: FakeSupabase,
+): Promise<FakeSupabase> {
+  const server = await answerWithFakeSupabase(page, existing);
+  await page.clock.setFixedTime(`${TODAY}T12:00:00Z`);
   const session = { ...server.createSession(), expires_at: 4_000_000_000 };
   await page.addInitScript((value) => {
     localStorage.setItem('pfennig-session', value);

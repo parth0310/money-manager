@@ -1,14 +1,17 @@
 import { useState } from 'react';
 import {
+  addDays,
   dayOf,
-  daysInMonth,
   formatLongDate,
-  toIsoDate,
   weekdayIndex,
   type IsoDate,
-  type Month,
 } from '../../lib/dates';
-import { groupByDay, sumEntries, type Entry } from '../../lib/entries';
+import {
+  groupByDay,
+  sumEntries,
+  type DateRange,
+  type Entry,
+} from '../../lib/entries';
 import { formatCompactEuro, formatEuro } from '../../lib/money';
 import { DayEntries } from '../entries/DayEntries';
 
@@ -61,18 +64,19 @@ function DayCell(props: DayCellProps) {
 }
 
 interface CalendarViewProps {
-  month: Month;
+  range: DateRange;
   entries: Entry[];
   today: IsoDate;
 }
 
-export function CalendarView({ month, entries, today }: CalendarViewProps) {
+export function CalendarView({ range, entries, today }: CalendarViewProps) {
   const [selected, setSelected] = useState<IsoDate | null>(null);
   const groups = new Map(groupByDay(entries).map((day) => [day.date, day]));
-  const dates = Array.from({ length: daysInMonth(month) }, (_, index) =>
-    toIsoDate(month, index + 1),
-  );
-  const firstColumn = weekdayIndex(toIsoDate(month, 1)) + 1;
+  const dates: IsoDate[] = [];
+  for (let date = range.from; date <= range.to; date = addDays(date, 1)) {
+    dates.push(date);
+  }
+  const firstColumn = weekdayIndex(range.from) + 1;
   const selectedDay = selected ? groups.get(selected) : undefined;
 
   return (

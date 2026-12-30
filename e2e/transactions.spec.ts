@@ -14,7 +14,6 @@ async function showView(page: Page, name: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.setFixedTime('2026-12-29T12:00:00Z');
   await startSignedIn(page);
 });
 

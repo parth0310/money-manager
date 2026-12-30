@@ -1,47 +1,7 @@
-import {
-  addDays,
-  addMonths,
-  daysInMonth,
-  monthOf,
-  shiftMonths,
-  toIsoDate,
-  weekdayIndex,
-  type IsoDate,
-  type Month,
-} from './dates';
 import type { CategoryKind } from './categories';
-import type { DateRange, Entry } from './entries';
-
-export type Period = 'week' | 'month' | 'year';
-
-export function getRange(period: Period, date: IsoDate): DateRange {
-  const month = monthOf(date);
-  switch (period) {
-    case 'week': {
-      const monday = addDays(date, -weekdayIndex(date));
-      return { from: monday, to: addDays(monday, 6) };
-    }
-    case 'month':
-      return {
-        from: toIsoDate(month, 1),
-        to: toIsoDate(month, daysInMonth(month)),
-      };
-    case 'year':
-      return { from: `${month.year}-01-01`, to: `${month.year}-12-31` };
-  }
-}
-
-export function shiftPeriod(period: Period, date: IsoDate, count: number) {
-  if (period === 'week') return addDays(date, count * 7);
-  return shiftMonths(date, period === 'year' ? count * 12 : count);
-}
-
-/** Moves a custom range by its own length. */
-export function shiftRange({ from, to }: DateRange, count: number): DateRange {
-  const dayMs = 24 * 60 * 60 * 1000;
-  const days = Math.round((Date.parse(to) - Date.parse(from)) / dayMs) + 1;
-  return { from: addDays(from, days * count), to: addDays(to, days * count) };
-}
+import { addMonths, type Month } from './dates';
+import { inRange, type Entry } from './entries';
+import { rangeOfMonth } from './periods';
 
 /** Whole percentages that always add up to exactly 100. */
 export function toPercentages(values: readonly number[]): number[] {
@@ -94,20 +54,17 @@ export function categoryTrend(
   entries: readonly Entry[],
   categoryId: string,
   lastMonth: Month,
+  startDay: number,
 ) {
+  const own = entries.filter(
+    (entry) => entry.type !== 'transfer' && entry.categoryId === categoryId,
+  );
   return Array.from({ length: 6 }, (_, index) => {
     const month = addMonths(lastMonth, index - 5);
-    const prefix = toIsoDate(month, 1).slice(0, 7);
-    let cents = 0;
-    for (const entry of entries) {
-      if (
-        entry.type !== 'transfer' &&
-        entry.categoryId === categoryId &&
-        entry.date.startsWith(prefix)
-      ) {
-        cents += entry.amountCents;
-      }
-    }
+    const cents = inRange(own, rangeOfMonth(month, startDay)).reduce(
+      (sum, entry) => sum + entry.amountCents,
+      0,
+    );
     return { month, cents };
   });
 }

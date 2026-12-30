@@ -213,6 +213,12 @@ export type Database = {
     };
     Functions: {
       delete_my_user: { Args: Record<PropertyKey, never>; Returns: undefined };
+      merge_category: {
+        Args: { from_id: string; into_id: string };
+        Returns: undefined;
+      };
+      order_accounts: { Args: { ids: string[] }; Returns: undefined };
+      order_categories: { Args: { ids: string[] }; Returns: undefined };
       set_up_user: { Args: { display_name: string }; Returns: undefined };
     };
     Enums: {

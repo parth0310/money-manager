@@ -2,20 +2,20 @@ import { useParams } from 'react-router';
 import { PageHeader } from '../components/PageHeader';
 import { EmptyState } from '../components/states';
 import { Summary } from '../components/Summary';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
 import { EntryList } from '../features/entries/EntryList';
 import { TrendChart } from '../features/stats/TrendChart';
 import { useStatsPeriod } from '../features/stats/useStatsPeriod';
-import { monthOf } from '../lib/dates';
+import { monthContaining } from '../lib/periods';
 import { inRange } from '../lib/entries';
 import { formatEuro } from '../lib/money';
 import { categoryShares, categoryTrend } from '../lib/stats';
 
 export function CategoryStatsPage() {
   const { categoryId = '' } = useParams();
-  const demo = useDemo();
+  const book = useBook();
   const { range, title } = useStatsPeriod();
-  const category = demo.categories.find(({ id }) => id === categoryId);
+  const category = book.categories.find(({ id }) => id === categoryId);
 
   if (!category) {
     return (
@@ -26,12 +26,12 @@ export function CategoryStatsPage() {
     );
   }
 
-  const periodEntries = inRange(demo.entries, range);
+  const periodEntries = inRange(book.entries, range);
   const share = categoryShares(periodEntries, category.kind).find(
     (item) => item.categoryId === categoryId,
   );
   // A running year ends in the future, so the trend stops at today.
-  const lastDay = range.to < demo.today ? range.to : demo.today;
+  const lastDay = range.to < book.today ? range.to : book.today;
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -51,7 +51,12 @@ export function CategoryStatsPage() {
       />
       <TrendChart
         title="Six-month trend"
-        months={categoryTrend(demo.entries, categoryId, monthOf(lastDay))}
+        months={categoryTrend(
+          book.entries,
+          categoryId,
+          monthContaining(lastDay, book.monthStartDay),
+          book.monthStartDay,
+        )}
       />
       <section aria-labelledby="category-entries">
         <h2 id="category-entries" className="px-1 pb-3 font-semibold">

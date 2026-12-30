@@ -1,10 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { useParams, useSearchParams } from 'react-router';
+import { Link, useParams, useSearchParams } from 'react-router';
 import { CategoryIcon } from '../components/CategoryIcon';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { Field } from '../components/Field';
+import { FormError } from '../components/FormError';
 import { PageHeader } from '../components/PageHeader';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { EmptyState } from '../components/states';
@@ -16,7 +17,8 @@ import {
 } from '../components/styles';
 import { useToast } from '../components/Toast';
 import { useGoBack } from '../components/useGoBack';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
+import { submitLabel, useAction } from '../data/useAction';
 import {
   entrySchema,
   toEntry,
@@ -34,8 +36,13 @@ const TYPES = [
 
 export function EntryPage() {
   const { id } = useParams();
-  const { entries } = useDemo();
-  const entry = entries.find((item) => item.id === id);
+  return <EntryById key={id ?? 'new'} id={id} />;
+}
+
+function EntryById({ id }: { id: string | undefined }) {
+  const { entries, accounts } = useBook();
+  // Kept while editing, so a refresh in the background cannot close the form.
+  const [entry] = useState(() => entries.find((item) => item.id === id));
 
   if (id && !entry) {
     return (
@@ -45,15 +52,31 @@ export function EntryPage() {
       </div>
     );
   }
-  return <EntryForm key={id} entry={entry} />;
+  if (!entry && accounts.every(({ archived }) => archived)) {
+    return (
+      <div className="mx-auto max-w-xl space-y-4">
+        <PageHeader title="Add entry" backTo="/" />
+        <EmptyState title="Add an account first">
+          Every entry belongs to an account, such as your bank or cash.
+        </EmptyState>
+        <Link to="/accounts/new" className={`${primaryButton} w-full`}>
+          Add account
+        </Link>
+      </div>
+    );
+  }
+  return <EntryForm entry={entry} />;
 }
 
 function EntryForm({ entry }: { entry?: Entry }) {
-  const demo = useDemo();
+  const book = useBook();
   const showToast = useToast();
   const goBack = useGoBack('/');
   const [params] = useSearchParams();
   const [isDeleting, setIsDeleting] = useState(false);
+  // Stays the same when saving is repeated, so there is never a duplicate.
+  const [id] = useState(() => entry?.id ?? crypto.randomUUID());
+  const { run, runQuietly, isBusy, problem } = useAction();
 
   const {
     register,
@@ -69,9 +92,9 @@ function EntryForm({ entry }: { entry?: Entry }) {
       : {
           type: 'expense',
           amount: '',
-          date: params.get('date') ?? demo.today,
+          date: params.get('date') ?? book.today,
           categoryId: '',
-          accountId: params.get('account') ?? demo.lastAccountId,
+          accountId: params.get('account') ?? book.lastAccountId,
           toAccountId: '',
           title: '',
           note: '',
@@ -80,13 +103,13 @@ function EntryForm({ entry }: { entry?: Entry }) {
   const [type, amount] = useWatch({ control, name: ['type', 'amount'] });
 
   const cents = parseEuro(amount);
-  const categories = demo.categories.filter(
+  const categories = book.categories.filter(
     (category) =>
       category.kind === type &&
       (!category.archived ||
         (entry?.type !== 'transfer' && category.id === entry?.categoryId)),
   );
-  const accounts = demo.accounts.filter(
+  const accounts = book.accounts.filter(
     ({ id, archived }) =>
       !archived ||
       id === entry?.accountId ||
@@ -98,8 +121,9 @@ function EntryForm({ entry }: { entry?: Entry }) {
     </option>
   ));
 
-  const save = handleSubmit((values) => {
-    demo.saveEntry(toEntry(entry?.id ?? crypto.randomUUID(), values));
+  const save = handleSubmit(async (values) => {
+    if (!(await run(() => book.saveEntry(toEntry(id, values))))) return;
+    void book.rememberAccount(values.accountId);
     showToast(entry ? 'Changes saved' : 'Entry added');
     goBack();
   });
@@ -163,6 +187,11 @@ function EntryForm({ entry }: { entry?: Entry }) {
                 </label>
               ))}
             </div>
+            {categories.length === 0 && (
+              <p className="text-ink-muted">
+                There is no category yet. Add one under More, then Categories.
+              </p>
+            )}
             <p
               id="category-error"
               className="pt-1.5 text-sm font-medium text-expense empty:hidden"
@@ -234,13 +263,19 @@ function EntryForm({ entry }: { entry?: Entry }) {
           )}
         </Field>
 
+        <FormError message={problem} />
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
-          <button type="submit" className={`${primaryButton} sm:flex-1`}>
-            {entry ? 'Save changes' : 'Add entry'}
+          <button
+            type="submit"
+            disabled={isBusy}
+            className={`${primaryButton} sm:flex-1`}
+          >
+            {submitLabel(entry ? 'Save changes' : 'Add entry', isBusy, problem)}
           </button>
           {entry && (
             <button
               type="button"
+              disabled={isBusy}
               className={dangerButton}
               onClick={() => {
                 setIsDeleting(true);
@@ -263,10 +298,12 @@ function EntryForm({ entry }: { entry?: Entry }) {
           }}
           onConfirm={() => {
             setIsDeleting(false);
-            goBack();
-            demo.deleteEntry(entry.id);
-            showToast('Entry deleted', () => {
-              demo.saveEntry(entry);
+            void run(() => book.deleteEntry(entry.id)).then((isDone) => {
+              if (!isDone) return;
+              goBack();
+              showToast('Entry deleted', () => {
+                runQuietly(() => book.saveEntry(entry));
+              });
             });
           }}
         />

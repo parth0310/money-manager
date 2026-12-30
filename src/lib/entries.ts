@@ -75,6 +75,15 @@ export interface EntryFilters {
   maxCents: number | null;
 }
 
+export const NO_FILTERS: EntryFilters = {
+  text: '',
+  type: '',
+  categoryId: '',
+  accountId: '',
+  minCents: null,
+  maxCents: null,
+};
+
 export function filterEntries(
   entries: readonly Entry[],
   filters: EntryFilters,

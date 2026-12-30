@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { CategoryIcon } from '../../components/CategoryIcon';
 import { cardClass } from '../../components/styles';
-import { useDemo } from '../../demo/store';
+import { useBook } from '../../data/context';
 import { entryEffect } from '../../lib/accounts';
 import {
   dayOf,
@@ -20,7 +20,7 @@ interface EntryRowProps {
 }
 
 function EntryRow({ entry, accountId }: EntryRowProps) {
-  const { accounts, categories } = useDemo();
+  const { accounts, categories } = useBook();
   const accountName = (id: string) =>
     accounts.find((account) => account.id === id)?.name ?? 'Deleted account';
 

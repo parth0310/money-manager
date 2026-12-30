@@ -5,68 +5,89 @@ import { PeriodNav } from '../components/PeriodNav';
 import { SegmentedControl } from '../components/SegmentedControl';
 import { Summary } from '../components/Summary';
 import { useQueryState } from '../components/useQueryState';
-import { useDemo } from '../demo/store';
+import { useBook } from '../data/context';
 import { EntryList } from '../features/entries/EntryList';
 import { CalendarView } from '../features/transactions/CalendarView';
 import { YearlyView } from '../features/transactions/YearlyView';
 import {
   addDays,
   formatMonthName,
+  formatRange,
   formatShortDate,
   monthOf,
-  shiftMonths,
-  toIsoDate,
   type IsoDate,
 } from '../lib/dates';
-import { inRange, sumEntries, type Entry } from '../lib/entries';
+import {
+  inRange,
+  sumEntries,
+  type DateRange,
+  type Entry,
+} from '../lib/entries';
 import { formatSignedEuro } from '../lib/money';
-import { getRange } from '../lib/stats';
+import {
+  getRange,
+  monthContaining,
+  rangeOfMonth,
+  shiftPeriod,
+  startOfMonth,
+} from '../lib/periods';
 
 const VIEWS = ['Daily', 'Monthly', 'Yearly', 'Calendar'] as const;
 type View = (typeof VIEWS)[number];
 
 /** The heading, dates and arrow step that belong to each view. */
-function getPeriod(view: View, date: IsoDate, today: IsoDate) {
-  const month = monthOf(date);
+function getPeriod(
+  view: View,
+  date: IsoDate,
+  today: IsoDate,
+  startDay: number,
+) {
+  const month = monthContaining(date, startDay);
+  const detail = ({ from, to }: DateRange) =>
+    startDay > 1 ? formatRange(from, to) : undefined;
   switch (view) {
     case 'Daily':
       return {
         unit: 'day' as const,
         title: formatShortDate(date),
-        year: month.year,
+        year: monthOf(date).year,
+        detail: undefined,
         summaryLabel: date === today ? 'Total today' : 'Total this day',
         range: { from: date, to: date },
         step: (count: number) => addDays(date, count),
       };
-    case 'Yearly':
+    case 'Yearly': {
+      const range = getRange('year', date, startDay);
       return {
         unit: 'year' as const,
         title: String(month.year),
         summaryLabel: `Total ${month.year}`,
-        range: getRange('year', date),
-        step: (count: number) => shiftMonths(date, count * 12),
+        detail: detail(range),
+        range,
+        step: (count: number) => shiftPeriod('year', date, count, startDay),
       };
+    }
     case 'Monthly':
-    case 'Calendar':
+    case 'Calendar': {
+      const range = getRange('month', date, startDay);
       return {
         unit: 'month' as const,
         title: formatMonthName(month),
         year: month.year,
         summaryLabel: `Total ${formatMonthName(month)}`,
-        range: getRange('month', date),
-        step: (count: number) => shiftMonths(date, count),
+        detail: detail(range),
+        range,
+        step: (count: number) => shiftPeriod('month', date, count, startDay),
       };
+    }
   }
 }
 
 /** Totals for each month that has entries, newest first. */
-function getMonths(year: number, entries: Entry[]) {
+function getMonths(year: number, entries: Entry[], startDay: number) {
   return Array.from({ length: 12 }, (_, index) => {
     const month = { year, month: 12 - index };
-    const monthEntries = inRange(
-      entries,
-      getRange('month', toIsoDate(month, 1)),
-    );
+    const monthEntries = inRange(entries, rangeOfMonth(month, startDay));
     return {
       month,
       count: monthEntries.length,
@@ -76,14 +97,15 @@ function getMonths(year: number, entries: Entry[]) {
 }
 
 export function TransactionsPage() {
-  const demo = useDemo();
+  const book = useBook();
   const { setQuery, oneOf, dateOr } = useQueryState();
   const view = oneOf('view', VIEWS, 'Monthly');
-  const date = dateOr('date', demo.today);
+  const date = dateOr('date', book.today);
 
-  const month = monthOf(date);
-  const period = getPeriod(view, date, demo.today);
-  const entries = inRange(demo.entries, period.range);
+  const { monthStartDay } = book;
+  const month = monthContaining(date, monthStartDay);
+  const period = getPeriod(view, date, book.today, monthStartDay);
+  const entries = inRange(book.entries, period.range);
   const totals = sumEntries(entries);
 
   return (
@@ -94,6 +116,7 @@ export function TransactionsPage() {
           <PeriodNav
             title={period.title}
             year={period.year}
+            detail={period.detail}
             unit={period.unit}
             onStep={(direction) => {
               setQuery({ date: period.step(direction) });
@@ -141,17 +164,20 @@ export function TransactionsPage() {
         )}
         {view === 'Calendar' && (
           <CalendarView
-            key={toIsoDate(month, 1)}
-            month={month}
+            key={period.range.from}
+            range={period.range}
             entries={entries}
-            today={demo.today}
+            today={book.today}
           />
         )}
         {view === 'Yearly' && (
           <YearlyView
-            months={getMonths(month.year, entries)}
+            months={getMonths(month.year, entries, monthStartDay)}
             onOpenMonth={(selected) => {
-              setQuery({ view: 'Monthly', date: toIsoDate(selected, 1) });
+              setQuery({
+                view: 'Monthly',
+                date: startOfMonth(selected, monthStartDay),
+              });
               window.scrollTo(0, 0);
             }}
           />

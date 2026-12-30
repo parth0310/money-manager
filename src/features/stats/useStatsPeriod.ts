@@ -1,7 +1,12 @@
 import { useQueryState } from '../../components/useQueryState';
-import { useDemo } from '../../demo/store';
-import { formatMonthName, formatRange, monthOf } from '../../lib/dates';
-import { getRange, shiftPeriod, shiftRange } from '../../lib/stats';
+import { useBook } from '../../data/context';
+import { formatMonthName, formatRange } from '../../lib/dates';
+import {
+  getRange,
+  monthContaining,
+  shiftPeriod,
+  shiftRange,
+} from '../../lib/periods';
 
 export const PERIODS = [
   { value: 'week', label: 'Week' },
@@ -12,7 +17,7 @@ export const PERIODS = [
 
 /** The period chosen on the Stats screens, stored in the address. */
 export function useStatsPeriod() {
-  const { today } = useDemo();
+  const { today, monthStartDay } = useBook();
   const { params, setQuery, oneOf, dateOr } = useQueryState();
   const period = oneOf(
     'period',
@@ -21,12 +26,12 @@ export function useStatsPeriod() {
   );
   const kind = oneOf('type', ['expense', 'income'], 'expense');
   const date = dateOr('date', today);
-  const month = monthOf(date);
+  const month = monthContaining(date, monthStartDay);
 
   const common = { kind, setQuery, query: `?${params.toString()}` };
 
   if (period === 'custom') {
-    const start = dateOr('from', getRange('month', today).from);
+    const start = dateOr('from', getRange('month', today, monthStartDay).from);
     const end = dateOr('to', today);
     const range =
       start <= end ? { from: start, to: end } : { from: end, to: start };
@@ -36,13 +41,14 @@ export function useStatsPeriod() {
       range,
       unit: 'range' as const,
       title: formatRange(range.from, range.to),
+      detail: undefined,
       step: (count: number) => {
         setQuery({ ...shiftRange(range, count) });
       },
     };
   }
 
-  const range = getRange(period, date);
+  const range = getRange(period, date, monthStartDay);
   const titles = {
     week: formatRange(range.from, range.to),
     month: `${formatMonthName(month)} ${month.year}`,
@@ -54,8 +60,12 @@ export function useStatsPeriod() {
     range,
     unit: period,
     title: titles[period],
+    detail:
+      monthStartDay > 1 && period !== 'week'
+        ? formatRange(range.from, range.to)
+        : undefined,
     step: (count: number) => {
-      setQuery({ date: shiftPeriod(period, date, count) });
+      setQuery({ date: shiftPeriod(period, date, count, monthStartDay) });
     },
   };
 }

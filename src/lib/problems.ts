@@ -29,6 +29,9 @@ const SESSION_CODES = new Set([
 ]);
 
 const MESSAGES: Record<string, string> = {
+  // The database refused a link to something that is gone.
+  '23503':
+    'This uses an account or category that no longer exists. Choose another one.',
   same_password: 'Choose a password that is different from the current one.',
   weak_password: 'Choose a longer or less common password.',
   over_request_rate_limit:
@@ -39,7 +42,9 @@ function neverArrived({ name, message, status = 0 }: RequestError): boolean {
   return (
     name === 'AuthRetryableFetchError' ||
     status >= 500 ||
-    /failed to fetch|load failed|networkerror|fetch failed/i.test(message)
+    /failed to fetch|load failed|networkerror|fetch failed|timed out|timeout|aborted/i.test(
+      message,
+    )
   );
 }
 

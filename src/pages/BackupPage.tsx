@@ -1,12 +1,9 @@
 import { PageHeader } from '../components/PageHeader';
+import { PreviewNote } from '../components/PreviewNote';
 import { primaryButton, secondaryButton } from '../components/styles';
-import { Summary } from '../components/Summary';
 import { useToast } from '../components/Toast';
-import { useDemo } from '../demo/store';
-import { addDays, formatMediumDate } from '../lib/dates';
 
 export function BackupPage() {
-  const { today } = useDemo();
   const showToast = useToast();
   const showPreviewNote = () => {
     showToast('Preview only: backups arrive in Phase 4');
@@ -15,11 +12,8 @@ export function BackupPage() {
   return (
     <div className="mx-auto max-w-xl space-y-8">
       <PageHeader title="Backup and restore" backTo="/more" />
+      <PreviewNote />
       <section className="space-y-4" aria-label="Backup">
-        <Summary
-          label="Last backup"
-          value={formatMediumDate(addDays(today, -12))}
-        />
         <p className="px-1 text-ink-muted">
           A backup is one file with all your data. After 30 days without one,
           the app reminds you.

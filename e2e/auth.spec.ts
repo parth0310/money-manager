@@ -95,7 +95,6 @@ test('changes the name and the password', async ({ page }) => {
   await page.getByLabel('Name').fill('Annika');
   await page.getByRole('button', { name: 'Save name' }).click();
   await expect(page.getByText('Name saved')).toBeVisible();
-  await expect(page.getByText('Preview with invented data')).toBeHidden();
 
   const current = page.getByRole('textbox', { name: 'Current password' });
   await current.fill('wrong-password');
@@ -110,10 +109,8 @@ test('changes the name and the password', async ({ page }) => {
   await current.fill(PASSWORD);
   await page.getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByText(/Password changed/)).toBeVisible();
-  expect(server.users[0]).toMatchObject({
-    name: 'Annika',
-    password: 'annas-new-password',
-  });
+  expect(server.users[0]?.password).toBe('annas-new-password');
+  expect(server.rows('settings')[0]?.display_name).toBe('Annika');
 });
 
 test('deletes the account only after the password and a confirmation', async ({

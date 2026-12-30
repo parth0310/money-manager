@@ -21,7 +21,6 @@ const SCREENS = [
   '/more/categories/gym',
   '/more/export',
   '/more/backup',
-  '/more/states',
 ];
 
 async function open(page: Page, path: string) {
@@ -30,7 +29,6 @@ async function open(page: Page, path: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.clock.setFixedTime('2026-12-29T12:00:00Z');
   await startSignedIn(page);
 });
 
