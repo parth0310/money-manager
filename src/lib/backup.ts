@@ -1,7 +1,11 @@
 import { z } from 'zod';
+import { IMPORT_STATUSES } from './splitwise';
 
-/** Version 1 had no repeating entries, bookmarks and budgets. */
-const VERSION = 2;
+/**
+ * Version 1 had no repeating entries, bookmarks and budgets.
+ * Version 2 had no expenses from Splitwise.
+ */
+const VERSION = 3;
 /** Far more than a lifetime of entries, but small enough for a phone. */
 const MAX_BYTES = 20_000_000;
 
@@ -91,6 +95,20 @@ const backupSchema = z
         limit_cents: cents.nullable(),
       }),
     ),
+    splitwise_imports: z.array(
+      z.object({
+        id,
+        external_id: z.int().positive(),
+        external_updated_at: time,
+        date,
+        title: z.string().max(160),
+        amount_cents: cents.nullable(),
+        status: z.enum(IMPORT_STATUSES),
+        reason: z.enum(['currency', 'several_payers']).nullable(),
+        transaction_id: id.nullable(),
+        created_at: time,
+      }),
+    ),
   })
   .refine(isConsistent);
 
@@ -123,9 +141,16 @@ function isConsistent(backup: {
   })[];
   bookmarks: (Link & { id: string })[];
   budgets: { category_id: string; month: string }[];
+  splitwise_imports: {
+    id: string;
+    external_id: number;
+    transaction_id: string | null;
+  }[];
 }): boolean {
   const { settings, accounts, categories, transactions } = backup;
   const { recurring_rules: rules, bookmarks, budgets } = backup;
+  const { splitwise_imports: imports } = backup;
+  const entryIds = new Set(transactions.map((entry) => entry.id));
   const accountIds = new Set(accounts.map((account) => account.id));
   const ruleIds = new Set(rules.map((rule) => rule.id));
   const kinds = new Map(categories.map((item) => [item.id, item.kind]));
@@ -143,8 +168,12 @@ function isConsistent(backup: {
   };
 
   return (
-    [accounts, categories, transactions, rules, bookmarks].every((items) =>
-      areUnique(items.map((item) => item.id)),
+    [accounts, categories, transactions, rules, bookmarks, imports].every(
+      (items) => areUnique(items.map((item) => item.id)),
+    ) &&
+    areUnique(imports.map((item) => String(item.external_id))) &&
+    imports.every(
+      ({ transaction_id: entry }) => entry === null || entryIds.has(entry),
     ) &&
     areUnique(budgets.map((b) => `${b.category_id} ${b.month}`)) &&
     areUnique(
@@ -185,17 +214,16 @@ export function parseBackup(text: string): BackupResult {
         'This backup was made by a newer version of the app. Update the app, then try again.',
     };
   }
-  const result = backupSchema.safeParse(
-    header.data.version === 1
-      ? {
-          ...(content as object),
-          version: VERSION,
-          recurring_rules: [],
-          bookmarks: [],
-          budgets: [],
-        }
-      : content,
-  );
+  const result = backupSchema.safeParse({
+    ...(header.data.version < 2 && {
+      recurring_rules: [],
+      bookmarks: [],
+      budgets: [],
+    }),
+    ...(header.data.version < 3 && { splitwise_imports: [] }),
+    ...(content as object),
+    ...(header.data.version < VERSION && { version: VERSION }),
+  });
   return result.success ? { backup: result.data } : { problem: DAMAGED };
 }
 

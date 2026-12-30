@@ -20,7 +20,12 @@ interface TransferTemplate extends TemplateBase {
 
 /** An entry without a date, as used by bookmarks and repeating entries. */
 export type Template = CategoryTemplate | TransferTemplate;
-export type Entry = Template & { id: string; date: IsoDate };
+export type Entry = Template & {
+  id: string;
+  date: IsoDate;
+  /** Splitwise decides its amount, date and title. */
+  isImported?: boolean;
+};
 export type EntryType = Entry['type'];
 
 export interface Totals {

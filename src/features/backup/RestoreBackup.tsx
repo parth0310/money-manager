@@ -93,6 +93,15 @@ function Preview(props: { backup: Backup; onDone: () => void }) {
     ['Categories', backup.categories.length, book.categories.length],
     ['Repeating entries', backup.recurring_rules.length, book.rules.length],
     ['Bookmarks', backup.bookmarks.length, book.bookmarks.length],
+    ...(book.splitwise
+      ? [
+          [
+            'Splitwise expenses',
+            backup.splitwise_imports.length,
+            book.imports.length,
+          ] as const,
+        ]
+      : []),
   ] as const;
 
   async function restore() {

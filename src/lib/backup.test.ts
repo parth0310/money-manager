@@ -43,6 +43,7 @@ test('still reads a backup from before repeating entries existed', () => {
     recurring_rules: undefined,
     bookmarks: undefined,
     budgets: undefined,
+    splitwise_imports: undefined,
     transactions: backup.transactions.map((entry) => ({
       ...entry,
       recurring_rule_id: undefined,
@@ -55,8 +56,17 @@ test('still reads a backup from before repeating entries existed', () => {
   );
 });
 
+test('still reads a backup from before Splitwise', () => {
+  const backup = newBackup();
+  const old = { ...backup, splitwise_imports: undefined };
+  expect(parseBackup(JSON.stringify({ ...old, version: 2 }))).toEqual({
+    backup,
+  });
+  expect(parseBackup(JSON.stringify(old)).problem).toContain('damaged');
+});
+
 test('explains that a newer backup needs a newer app', () => {
-  const text = JSON.stringify({ ...newBackup(), version: 3 });
+  const text = JSON.stringify({ ...newBackup(), version: 4 });
   expect(parseBackup(text).problem).toContain('newer version');
 });
 
@@ -79,6 +89,22 @@ test.each<[string, (backup: Backup) => void]>([
   [
     'a link to an unknown repeating entry',
     (b) => (firstEntry(b).recurring_rule_id = 'gone'),
+  ],
+  [
+    'an expense from Splitwise without its entry',
+    (b) =>
+      b.splitwise_imports.push({
+        id: 'one',
+        external_id: 1,
+        external_updated_at: MADE_AT,
+        date: '2027-01-10',
+        title: 'Pizza',
+        amount_cents: 200,
+        status: 'approved',
+        reason: null,
+        transaction_id: 'gone',
+        created_at: MADE_AT,
+      }),
   ],
   ['a missing part', (b) => Reflect.deleteProperty(b, 'accounts')],
   ['half a cent', (b) => (firstEntry(b).amount_cents = 10.5)],

@@ -9,6 +9,7 @@ import { fetchBook } from '../../src/data/book';
 import { addDays, todayInBerlin } from '../../src/lib/dates';
 import { occurrenceFrom } from '../../src/lib/recurring';
 import { createBackup, parseBackup } from '../../src/lib/backup';
+import { handleSync } from '../functions/splitwise-sync/handler';
 import type { Database } from '../../src/lib/database.types';
 
 function setting(name: string): string {
@@ -240,6 +241,115 @@ test('restores a full backup in one step, and only for its owner', async () => {
   });
   expect(await fetchBook(ben.device)).toEqual(bensBook);
   expect((await fetchBook(device)).entries).toHaveLength(2346);
+});
+
+test('syncs with Splitwise, for the owner only', async () => {
+  const { device, user } = await signIn(ANNA);
+  const ben = await signIn(BEN);
+  const { error } = await newDevice(secretKey)
+    .from('splitwise_connections')
+    .insert({ user_id: user.id });
+  expect(error).toBeNull();
+
+  let share = '2.0';
+  let updatedAt = '2027-01-10T12:00:00Z';
+  // Answers instead of Splitwise, which is never contacted here.
+  const pretendSplitwise = (input: RequestInfo | URL) => {
+    const address = new URL(input instanceof Request ? input.url : input);
+    const isFirst = address.searchParams.get('offset') === '0';
+    return Promise.resolve(
+      Response.json({
+        user: { id: 7 },
+        expenses: isFirst
+          ? [
+              {
+                id: 1,
+                description: 'Invented pizza',
+                cost: '100.0',
+                currency_code: 'EUR',
+                date: '2027-01-10T12:00:00Z',
+                updated_at: updatedAt,
+                users: [{ user_id: 7, paid_share: '100.0', owed_share: share }],
+              },
+            ]
+          : [],
+      }),
+    );
+  };
+  const sync = async (as: typeof device) => {
+    const { data } = await as.auth.getSession();
+    return handleSync(
+      new Request('http://localhost', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${data.session?.access_token ?? ''}`,
+        },
+      }),
+      {
+        supabaseUrl: url,
+        publishableKey: setting('PUBLISHABLE_KEY'),
+        secretKey,
+        splitwiseKey: 'invented',
+        fetch: pretendSplitwise,
+        wait: () => Promise.resolve(),
+      },
+    );
+  };
+
+  const actions = createActions(device, new QueryClient(), user.id);
+  expect((await sync(device)).status).toBe(409);
+  await actions.connectSplitwise();
+  expect((await sync(ben.device)).status).toBe(403);
+  expect(await (await sync(device)).json()).toMatchObject({ added: 1 });
+  expect(await (await sync(device)).json()).toMatchObject({ added: 0 });
+
+  const book = await fetchBook(device);
+  expect(book.splitwise).toMatchObject({ isConnected: true });
+  expect(book.splitwise?.syncs).toHaveLength(2);
+  const [item] = book.imports;
+  const category = book.categories.find(({ kind }) => kind === 'expense');
+  const [account] = book.accounts;
+  if (!item || !category || !account) throw new Error('No data');
+  const pizza = {
+    id: crypto.randomUUID(),
+    type: 'expense' as const,
+    amountCents: 200,
+    date: '2027-01-10',
+    title: 'Invented pizza',
+    note: '',
+    accountId: account.id,
+    categoryId: category.id,
+  };
+  const client = new QueryClient();
+  client.setQueryData(['book'], book);
+  const approver = createActions(device, client, user.id);
+  await approver.approveImport(item, pizza);
+
+  share = '3.5';
+  updatedAt = '2027-01-11T12:00:00Z';
+  expect(await (await sync(device)).json()).toMatchObject({ updated: 1 });
+  const after = await fetchBook(device);
+  expect(after.entries.find(({ id }) => id === pizza.id)).toEqual({
+    ...pizza,
+    amountCents: 350,
+    isImported: true,
+  });
+  expect((await fetchBook(ben.device)).splitwise).toBeNull();
+
+  const text = createBackup(
+    await actions.fetchForBackup(),
+    new Date().toISOString(),
+  );
+  const result = parseBackup(text);
+  if (result.problem !== undefined) throw new Error(result.problem);
+  await approver.restoreBackup(result.backup);
+  expect((await fetchBook(device)).imports).toEqual(after.imports);
+  expect(await (await sync(device)).json()).toMatchObject({
+    added: 0,
+    updated: 0,
+  });
+  await approver.disconnectSplitwise(true);
+  expect((await fetchBook(device)).imports).toEqual([]);
 });
 
 test('changing the password signs out the other devices', async () => {

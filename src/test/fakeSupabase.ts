@@ -24,6 +24,7 @@ type Value = string | number | boolean | null;
 type Row = Record<string, Value>;
 
 const RESTORED = [
+  'splitwise_imports',
   'transactions',
   'recurring_rules',
   'bookmarks',
@@ -112,6 +113,9 @@ function createTables(): Record<string, Row[]> {
     recurring_rules: [],
     bookmarks: [],
     budgets: [],
+    splitwise_connections: [],
+    splitwise_imports: [],
+    splitwise_syncs: [],
   };
 }
 
@@ -119,6 +123,8 @@ export class FakeSupabase {
   isDown = false;
   /** The server's own date. Browser tests move it with their clock. */
   today = todayInBerlin();
+  /** What the function that asks Splitwise answers. Tests replace it. */
+  onSync: () => FakeResponse = () => failed(403, 'not_allowed');
   /** The most rows in one answer, as on the real server. */
   maxRows = 1000;
   tables = createTables();
@@ -184,6 +190,7 @@ export class FakeSupabase {
       return this.handleAuth(request, url, data as Record<string, string>);
     }
     if (!user) return failed(401, 'PGRST301');
+    if (area === 'functions') return this.onSync();
     if (path[0] === 'rpc') return this.handleFunction(user, path[1], data);
     return this.handleTable(user, request.method, path[0] ?? '', url, data);
   }
@@ -287,10 +294,72 @@ export class FakeSupabase {
         return done;
       case 'add_due_entries':
         return { status: 200, body: this.addDueEntries(user) };
+      case 'approve_import':
+        return this.approveImport(user, args);
+      case 'review_import':
+        for (const row of this.rows('splitwise_imports').filter(isOwn)) {
+          if (row.id !== args.import_id) continue;
+          if (args.decision === 'ignore') row.status = 'ignored';
+          if (args.decision === 'checked') row.reason = null;
+          if (args.decision === 'bring_back') {
+            row.status = row.reason === null ? 'pending' : 'unsupported';
+            row.transaction_id = null;
+          }
+        }
+        return done;
+      case 'disconnect_splitwise': {
+        for (const row of this.rows('splitwise_connections').filter(isOwn)) {
+          row.is_connected = false;
+          row.last_sync_at = null;
+        }
+        const isKept = (row: Row) =>
+          !isOwn(row) || !(data as { delete_entries: boolean }).delete_entries;
+        this.tables.splitwise_imports =
+          this.rows('splitwise_imports').filter(isKept);
+        this.tables.transactions = this.rows('transactions').filter(
+          (row) => isKept(row) || row.source !== 'splitwise',
+        );
+        return done;
+      }
       case 'restore_backup':
         return this.restore(user, data as { backup: BackupContent });
       default:
         return failed(404, `No function ${name ?? ''}`);
+    }
+  }
+
+  /** Like approve_import() in the database. */
+  private approveImport(user: FakeUser, args: Record<string, string>) {
+    const item = this.rows('splitwise_imports').find(
+      ({ id }) => id === args.import_id,
+    );
+    if (item?.status !== 'pending') return failed(400, 'PF001');
+    this.insert(user, 'transactions', {
+      id: args.entry_id ?? '',
+      type: 'expense',
+      amount_cents: item.amount_cents ?? 0,
+      date: item.date ?? '',
+      title: item.title ?? '',
+      note: args.entry_note ?? '',
+      account_id: args.account ?? null,
+      category_id: args.category ?? null,
+      to_account_id: null,
+      source: 'splitwise',
+      recurring_rule_id: null,
+      recurring_date: null,
+      deleted_at: null,
+    });
+    item.status = 'approved';
+    item.transaction_id = args.entry_id ?? null;
+    return done;
+  }
+
+  /** Like the trigger protect_imported_entry() in the database. */
+  private followEntry(entry: Row) {
+    for (const item of this.rows('splitwise_imports')) {
+      if (entry.source === 'splitwise' && item.transaction_id === entry.id) {
+        item.status = entry.deleted_at ? 'ignored' : 'approved';
+      }
     }
   }
 
@@ -421,8 +490,10 @@ export class FakeSupabase {
                 other.month === row.month
               : other.id === row.id,
           );
-          if (existing) Object.assign(existing, row);
-          else {
+          if (existing) {
+            Object.assign(existing, row);
+            this.followEntry(existing);
+          } else {
             // The defaults of the database.
             const extra: Row =
               table === 'transactions'
@@ -437,7 +508,10 @@ export class FakeSupabase {
         }
         return { status: 201, body: null };
       case 'PATCH':
-        for (const row of found) Object.assign(row, data);
+        for (const row of found) {
+          Object.assign(row, data);
+          if (table === 'transactions') this.followEntry(row);
+        }
         return done;
       case 'DELETE': {
         const isUsed = [

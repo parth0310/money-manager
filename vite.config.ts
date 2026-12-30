@@ -47,7 +47,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['src/**/*.test.{ts,tsx}'],
+    include: ['src/**/*.test.{ts,tsx}', 'supabase/functions/**/*.test.ts'],
     env: { VITE_SUPABASE_URL: 'https://supabase.test' },
     setupFiles: ['./src/test/setup.ts'],
   },

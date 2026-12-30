@@ -5,6 +5,7 @@ import {
   DatabaseBackup,
   FileSpreadsheet,
   Shapes,
+  Split,
   UserRound,
   type LucideIcon,
 } from 'lucide-react';
@@ -55,7 +56,10 @@ export function MorePage() {
     setMonthStartDay,
     lastBackupAt,
     isReadOnly,
+    splitwise,
+    imports,
   } = useBook();
+  const waiting = imports.filter(({ status }) => status === 'pending').length;
   const { displayName, signOut } = useAuth();
   const january = rangeOfMonth(
     { year: monthOf(today).year, month: 1 },
@@ -90,6 +94,20 @@ export function MorePage() {
           title="Bookmarks"
           text="Templates for quick entries"
         />
+        {splitwise && (
+          <MenuLink
+            to="/more/splitwise"
+            icon={Split}
+            title="Splitwise"
+            text={
+              waiting > 0
+                ? `${waiting} to review`
+                : splitwise.isConnected
+                  ? 'Nothing to review'
+                  : 'Not connected'
+            }
+          />
+        )}
         <MenuLink
           to="/more/export"
           icon={FileSpreadsheet}

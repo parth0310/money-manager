@@ -10,6 +10,11 @@ import type { Budget } from '../lib/budgets';
 import type { Entry } from '../lib/entries';
 import { FREQUENCIES, type Bookmark, type Rule } from '../lib/recurring';
 import { todayInBerlin } from '../lib/dates';
+import {
+  IMPORT_STATUSES,
+  type Import,
+  type SplitwiseState,
+} from '../lib/splitwise';
 
 export type Db = SupabaseClient<Database>;
 type Tables = Database['public']['Tables'];
@@ -36,6 +41,10 @@ export interface Book {
   rules: Rule[];
   bookmarks: Bookmark[];
   budgets: Budget[];
+  /** Expenses that came from Splitwise, newest first. */
+  imports: Import[];
+  /** Empty for everybody except the owner. */
+  splitwise: SplitwiseState | null;
   settings: Settings;
 }
 
@@ -81,6 +90,8 @@ const TEMPLATE_COLUMNS =
   'id, type, amount_cents, title, note, category_id, account_id, to_account_id, created_at';
 const RULE_COLUMNS =
   'id, type, amount_cents, title, note, category_id, account_id, to_account_id, frequency, start_date, next_date, end_date, paused, created_at';
+const IMPORT_COLUMNS =
+  'id, external_id, external_updated_at, date, title, amount_cents, status, reason, transaction_id, created_at';
 const SETTINGS_COLUMNS =
   'display_name, month_start_day, theme, last_account_id, last_backup_at, created_at';
 
@@ -97,6 +108,7 @@ export type BudgetRow = Pick<
   Tables['budgets']['Row'],
   'category_id' | 'month' | 'limit_cents'
 >;
+export type ImportRow = Row<'splitwise_imports', never>;
 export type SettingsRow = Row<'settings', 'id'>;
 
 /** One user's data exactly as the database has it. Also used for backups. */
@@ -108,30 +120,81 @@ export interface Rows {
   recurring_rules: RuleRow[];
   bookmarks: BookmarkRow[];
   budgets: BudgetRow[];
+  splitwise_imports: ImportRow[];
 }
 
 /**
  * The server sends at most 1,000 rows at a time, so this keeps asking until
- * every entry has arrived. A missing entry would make balances wrong.
+ * every row has arrived. A missing entry would make balances wrong.
  */
-async function fetchEntries(db: Db): Promise<EntryRow[]> {
-  const rows: EntryRow[] = [];
+async function fetchAll<T extends { id: string }>(
+  fetchPart: (
+    after: string | undefined,
+  ) => PromiseLike<Answer & { data: T[] | null; count: number | null }>,
+): Promise<T[]> {
+  const rows: T[] = [];
   for (;;) {
-    let request = db
-      .from('transactions')
-      .select(ENTRY_COLUMNS, { count: 'exact' })
-      .is('deleted_at', null)
-      .order('id')
-      .limit(1000);
-    const last = rows.at(-1);
-    if (last) request = request.gt('id', last.id);
-    const { data, count } = check(await request);
+    const { data, count } = check(await fetchPart(rows.at(-1)?.id));
     const page = data ?? [];
     rows.push(...page);
     // The count covers this part and everything after it.
     if (page.length === 0 || page.length >= (count ?? Infinity)) break;
   }
   return rows;
+}
+
+const fetchEntries = (db: Db) =>
+  fetchAll<EntryRow>((after) => {
+    const request = db
+      .from('transactions')
+      .select(ENTRY_COLUMNS, { count: 'exact' })
+      .is('deleted_at', null)
+      .order('id')
+      .limit(1000);
+    return after ? request.gt('id', after) : request;
+  });
+
+const fetchImports = (db: Db) =>
+  fetchAll<ImportRow>((after) => {
+    const request = db
+      .from('splitwise_imports')
+      .select(IMPORT_COLUMNS, { count: 'exact' })
+      .order('id')
+      .limit(1000);
+    return after ? request.gt('id', after) : request;
+  });
+
+/** Everybody except the owner has no connection, and sees nothing of this. */
+async function fetchSplitwise(db: Db): Promise<SplitwiseState | null> {
+  const [{ data: connection }, { data: syncs }] = await Promise.all([
+    db
+      .from('splitwise_connections')
+      .select('start_date, is_connected, last_sync_at')
+      .maybeSingle()
+      .then(check),
+    db
+      .from('splitwise_syncs')
+      .select(
+        'id, finished_at, added, updated, deleted, failed, not_imported, problem',
+      )
+      .order('finished_at', { ascending: false })
+      .limit(10)
+      .then(check),
+  ]);
+  return (
+    connection && {
+      startDate: connection.start_date,
+      isConnected: connection.is_connected,
+      lastSyncAt: connection.last_sync_at,
+      syncs: (syncs ?? []).map(
+        ({ finished_at: finishedAt, not_imported: notImported, ...sync }) => ({
+          ...sync,
+          finishedAt,
+          notImported,
+        }),
+      ),
+    }
+  );
 }
 
 export async function fetchRows(db: Db): Promise<Rows> {
@@ -142,6 +205,7 @@ export async function fetchRows(db: Db): Promise<Rows> {
     rules,
     bookmarks,
     budgets,
+    imports,
     settings,
   ] = await Promise.all([
     fetchEntries(db),
@@ -173,8 +237,10 @@ export async function fetchRows(db: Db): Promise<Rows> {
       .select('category_id, month, limit_cents')
       .order('month', { ascending: false })
       .then(check),
+    fetchImports(db),
     db.from('settings').select(SETTINGS_COLUMNS).maybeSingle().then(check),
   ]);
+  const entryIds = new Set(transactions.map(({ id }) => id));
   return {
     transactions,
     accounts: accounts.data ?? [],
@@ -182,6 +248,14 @@ export async function fetchRows(db: Db): Promise<Rows> {
     recurring_rules: rules.data ?? [],
     bookmarks: bookmarks.data ?? [],
     budgets: budgets.data ?? [],
+    // An ignored expense can still point to a deleted entry.
+    splitwise_imports: imports.map((row) => ({
+      ...row,
+      transaction_id:
+        row.transaction_id && entryIds.has(row.transaction_id)
+          ? row.transaction_id
+          : null,
+    })),
     settings: settings.data,
   };
 }
@@ -207,6 +281,7 @@ function toTemplate(row: BookmarkRow | RuleRow | EntryRow): Bookmark {
 const toEntry = (row: EntryRow): Entry => ({
   ...toTemplate(row),
   date: row.date,
+  ...(row.source === 'splitwise' && { isImported: true }),
 });
 
 const toRule = (row: RuleRow): Rule => ({
@@ -218,16 +293,33 @@ const toRule = (row: RuleRow): Rule => ({
   paused: row.paused,
 });
 
+const toImport = (row: ImportRow): Import => ({
+  id: row.id,
+  date: row.date,
+  title: row.title,
+  amountCents: row.amount_cents,
+  status: oneOf(IMPORT_STATUSES, row.status, 'ignored'),
+  reason:
+    row.reason === 'currency' || row.reason === 'several_payers'
+      ? row.reason
+      : null,
+  entryId: row.transaction_id,
+});
+
 /** Translates database rows into the shape the screens use. */
-export function toBook({
-  transactions,
-  accounts,
-  categories,
-  recurring_rules: rules,
-  bookmarks,
-  budgets,
-  settings,
-}: Rows): Book {
+export function toBook(
+  {
+    transactions,
+    accounts,
+    categories,
+    recurring_rules: rules,
+    bookmarks,
+    budgets,
+    splitwise_imports: imports,
+    settings,
+  }: Rows,
+  splitwise: SplitwiseState | null,
+): Book {
   return {
     entries: [...transactions]
       .sort(
@@ -264,6 +356,8 @@ export function toBook({
       month: row.month,
       limitCents: row.limit_cents,
     })),
+    imports: imports.map(toImport).sort((a, b) => b.date.localeCompare(a.date)),
+    splitwise,
     settings: {
       monthStartDay: settings?.month_start_day ?? 1,
       theme: oneOf(THEMES, settings?.theme ?? '', 'light'),
@@ -280,14 +374,17 @@ export function toBook({
  * asks for it. Doing it twice is harmless.
  */
 export async function fetchBook(db: Db): Promise<Book> {
-  const rows = await fetchRows(db);
+  const [rows, splitwise] = await Promise.all([
+    fetchRows(db),
+    fetchSplitwise(db),
+  ]);
   const today = todayInBerlin();
   const isDue = rows.recurring_rules.some(
     ({ paused, next_date, end_date }) =>
       !paused && next_date <= today && (!end_date || next_date <= end_date),
   );
-  if (!isDue) return toBook(rows);
+  if (!isDue) return toBook(rows, splitwise);
   // If it fails, the data that is there is still correct.
   const { error } = await db.rpc('add_due_entries');
-  return toBook(error ? rows : await fetchRows(db));
+  return toBook(error ? rows : await fetchRows(db), splitwise);
 }

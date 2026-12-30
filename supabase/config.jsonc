@@ -456,6 +456,14 @@
     },
   },
 
+  "functions": {
+    "splitwise-sync": {
+      // Only a signed-in user reaches the function, which then checks the rest.
+      "verify_jwt": true,
+      "import_map": "./functions/splitwise-sync/deno.json",
+    },
+  },
+
   "edge_runtime": {
     "enabled": true,
     // Supported request policies: `oneshot`, `per_worker`.

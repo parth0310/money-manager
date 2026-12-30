@@ -323,6 +323,117 @@ export type Database = {
           },
         ];
       };
+      splitwise_connections: {
+        Row: {
+          created_at: string;
+          is_connected: boolean;
+          last_sync_at: string | null;
+          start_date: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          is_connected?: boolean;
+          last_sync_at?: string | null;
+          start_date?: string;
+          updated_at?: string;
+          user_id: string;
+        };
+        Update: {
+          created_at?: string;
+          is_connected?: boolean;
+          last_sync_at?: string | null;
+          start_date?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      splitwise_imports: {
+        Row: {
+          amount_cents: number | null;
+          created_at: string;
+          date: string;
+          external_id: number;
+          external_updated_at: string;
+          id: string;
+          reason: string | null;
+          status: string;
+          title: string;
+          transaction_id: string | null;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          amount_cents?: number | null;
+          created_at?: string;
+          date: string;
+          external_id: number;
+          external_updated_at: string;
+          id?: string;
+          reason?: string | null;
+          status: string;
+          title?: string;
+          transaction_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          amount_cents?: number | null;
+          created_at?: string;
+          date?: string;
+          external_id?: number;
+          external_updated_at?: string;
+          id?: string;
+          reason?: string | null;
+          status?: string;
+          title?: string;
+          transaction_id?: string | null;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
+      splitwise_syncs: {
+        Row: {
+          added: number;
+          deleted: number;
+          failed: number;
+          finished_at: string;
+          id: string;
+          not_imported: number;
+          problem: string | null;
+          updated: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added?: number;
+          deleted?: number;
+          failed?: number;
+          finished_at?: string;
+          id?: string;
+          not_imported?: number;
+          problem?: string | null;
+          updated?: number;
+          user_id: string;
+        };
+        Update: {
+          added?: number;
+          deleted?: number;
+          failed?: number;
+          finished_at?: string;
+          id?: string;
+          not_imported?: number;
+          problem?: string | null;
+          updated?: number;
+          user_id?: string;
+        };
+        Relationships: [];
+      };
       transactions: {
         Row: {
           account_id: string;
@@ -416,6 +527,24 @@ export type Database = {
     };
     Functions: {
       add_due_entries: { Args: Record<PropertyKey, never>; Returns: number };
+      approve_import: {
+        Args: {
+          account: string;
+          category: string;
+          entry_id: string;
+          entry_note: string;
+          import_id: string;
+        };
+        Returns: undefined;
+      };
+      disconnect_splitwise: {
+        Args: { delete_entries: boolean };
+        Returns: undefined;
+      };
+      review_import: {
+        Args: { decision: string; import_id: string };
+        Returns: undefined;
+      };
       delete_my_user: { Args: Record<PropertyKey, never>; Returns: undefined };
       merge_category: {
         Args: { from_id: string; into_id: string };

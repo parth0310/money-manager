@@ -53,6 +53,12 @@ const RepeatingFormPage = lazy(async () => ({
 const BookmarksPage = lazy(async () => ({
   default: (await import('./pages/BookmarksPage')).BookmarksPage,
 }));
+const SplitwisePage = lazy(async () => ({
+  default: (await import('./pages/SplitwisePage')).SplitwisePage,
+}));
+const ReviewPage = lazy(async () => ({
+  default: (await import('./pages/ReviewPage')).ReviewPage,
+}));
 const ExportPage = lazy(async () => ({
   default: (await import('./pages/ExportPage')).ExportPage,
 }));
@@ -106,6 +112,8 @@ export function App() {
                   element={<RepeatingFormPage />}
                 />
                 <Route path="more/bookmarks" element={<BookmarksPage />} />
+                <Route path="more/splitwise" element={<SplitwisePage />} />
+                <Route path="more/splitwise/:id" element={<ReviewPage />} />
                 <Route path="more/export" element={<ExportPage />} />
                 <Route path="more/backup" element={<BackupPage />} />
               </Route>

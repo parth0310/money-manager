@@ -58,6 +58,74 @@ export async function startSignedIn(
   return server;
 }
 
+/** Gives Anna the connection to Splitwise, with invented expenses. */
+export function addSplitwise(server: FakeSupabase, isConnected = true) {
+  const own = {
+    user_id: server.users[0]?.id ?? '',
+    created_at: '2027-01-10T00:00:00Z',
+  };
+  server.rows('splitwise_connections').push({
+    ...own,
+    start_date: '2027-01-01',
+    is_connected: isConnected,
+    last_sync_at: isConnected ? '2027-01-10T12:00:00Z' : null,
+  });
+  const expense = {
+    ...own,
+    external_updated_at: '2027-01-10T00:00:00Z',
+    status: 'pending',
+    reason: null,
+    transaction_id: null,
+  };
+  const add = () => {
+    server.rows('splitwise_imports').push(
+      {
+        ...expense,
+        id: 'pizza',
+        external_id: 1,
+        date: '2027-01-10',
+        title: 'Pizza',
+        amount_cents: 200,
+      },
+      {
+        ...expense,
+        id: 'cinema',
+        external_id: 2,
+        date: '2027-01-09',
+        title: 'Cinema',
+        amount_cents: 600,
+      },
+      {
+        ...expense,
+        id: 'taxi',
+        external_id: 3,
+        date: '2027-01-08',
+        title: 'Taxi in New York',
+        amount_cents: null,
+        status: 'unsupported',
+        reason: 'currency',
+      },
+    );
+    const counts = {
+      added: 2,
+      updated: 0,
+      deleted: 0,
+      failed: 0,
+      not_imported: 1,
+    };
+    server.rows('splitwise_syncs').push({
+      ...own,
+      ...counts,
+      id: 'sync-1',
+      finished_at: '2027-01-10T12:00:00Z',
+      problem: null,
+    });
+    return { status: 200, body: counts };
+  };
+  if (isConnected) add();
+  else server.onSync = add;
+}
+
 /** Checks for sideways scrolling and controls smaller than 44 x 44 px. */
 export async function expectToFitSmallPhone(page: Page, name: string) {
   const problems = await page.evaluate(() => {
@@ -65,7 +133,7 @@ export async function expectToFitSmallPhone(page: Page, name: string) {
     const width = document.documentElement.scrollWidth;
     if (width > 320) found.push(`page is ${width} px wide`);
     for (const target of document.querySelectorAll(
-      'a, button, select, input:not([type=radio]), label:has([type=radio])',
+      'a, button, select, input:not([type=radio], [type=checkbox]), label:has([type=radio], [type=checkbox])',
     )) {
       const box = target.getBoundingClientRect();
       if (box.width > 0 && (box.width < 43.9 || box.height < 43.9)) {

@@ -6,9 +6,11 @@ import type { Entry } from '../lib/entries';
 import type { Bookmark, Rule, Template } from '../lib/recurring';
 import { moveWithinGroup, upsertById } from '../lib/lists';
 import type { Backup } from '../lib/backup';
+import { reviewed, type Import, type SyncCounts } from '../lib/splitwise';
 import {
   check,
   fetchRows,
+  RequestFailed,
   toBook,
   type Book,
   type Db,
@@ -101,6 +103,10 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
     (changes: Partial<Settings>): Patch =>
     (book) => ({ ...book, settings: { ...book.settings, ...changes } });
 
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: BOOK_KEY });
+  };
+
   function currentBook(): Book {
     const book = client.getQueryData<Book>(BOOK_KEY);
     if (!book) throw new Error('The data is not loaded yet');
@@ -123,6 +129,8 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
         },
         (book) => ({ ...book, entries: putEntry(book.entries, entry) }),
       );
+      // The server decides what an imported entry looks like.
+      if (entry.isImported) refresh();
     },
 
     /** Only a convenience, so a failure is not worth a message. */
@@ -135,6 +143,7 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
     },
 
     deleteEntry: async (id: string) => {
+      const entry = currentBook().entries.find((item) => item.id === id);
       await save(
         async () => {
           check(
@@ -149,6 +158,7 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           entries: book.entries.filter((entry) => entry.id !== id),
         }),
       );
+      if (entry?.isImported) refresh();
     },
 
     saveAccount: async (account: Account) => {
@@ -295,9 +305,9 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           check(await db.rpc('restore_backup', { backup }));
         },
         (book) => ({
-          ...toBook(backup),
+          ...toBook(backup, book.splitwise),
           settings: {
-            ...toBook(backup).settings,
+            ...toBook(backup, null).settings,
             // These two describe this account, not the file.
             lastBackupAt: book.settings.lastBackupAt,
             startedAt: book.settings.startedAt,
@@ -389,6 +399,88 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           );
         },
         (book) => ({ ...book, budgets: putBudget(book.budgets, budget) }),
+      );
+    },
+
+    connectSplitwise: async () => {
+      check(
+        await db
+          .from('splitwise_connections')
+          .update({ is_connected: true })
+          .eq('user_id', userId),
+      );
+      await client.invalidateQueries({ queryKey: BOOK_KEY });
+    },
+
+    /** The next connection starts from the beginning. */
+    disconnectSplitwise: async (deleteEntries: boolean) => {
+      check(
+        await db.rpc('disconnect_splitwise', { delete_entries: deleteEntries }),
+      );
+      await client.invalidateQueries({ queryKey: BOOK_KEY });
+    },
+
+    /** Asks the server to fetch what is new in Splitwise. */
+    syncSplitwise: async (): Promise<SyncCounts> => {
+      try {
+        const result = await db.functions.invoke<SyncCounts>('splitwise-sync');
+        if (result.data) return result.data;
+        const { response } = result;
+        const answer = (await response?.json().catch(() => null)) as
+          { code?: unknown } | null | undefined;
+        throw new RequestFailed(
+          response ? 'The sync failed' : 'Failed to fetch',
+          typeof answer?.code === 'string' ? answer.code : '',
+          response?.status ?? 0,
+        );
+      } finally {
+        // A failed sync appears in the history too.
+        await client.invalidateQueries({ queryKey: BOOK_KEY });
+      }
+    },
+
+    /** Turns a waiting expense into the given entry. */
+    approveImport: async (item: Import, entry: Entry) => {
+      if (entry.type === 'transfer') throw new Error('Not an expense');
+      const { categoryId } = entry;
+      await save(
+        async () => {
+          check(
+            await db.rpc('approve_import', {
+              import_id: item.id,
+              entry_id: entry.id,
+              category: categoryId,
+              account: entry.accountId,
+              entry_note: entry.note,
+            }),
+          );
+        },
+        (book) => ({
+          ...book,
+          entries: putEntry(book.entries, { ...entry, isImported: true }),
+          imports: upsertById(book.imports, {
+            ...item,
+            status: 'approved',
+            entryId: entry.id,
+          }),
+        }),
+      );
+    },
+
+    reviewImport: async (
+      item: Import,
+      decision: 'ignore' | 'bring_back' | 'checked',
+    ) => {
+      await save(
+        async () => {
+          check(
+            await db.rpc('review_import', { import_id: item.id, decision }),
+          );
+        },
+        (book) => ({
+          ...book,
+          imports: upsertById(book.imports, reviewed(item, decision)),
+        }),
       );
     },
 

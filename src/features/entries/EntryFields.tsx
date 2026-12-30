@@ -6,6 +6,7 @@ import { inputClass, selectClass } from '../../components/styles';
 import { useBook } from '../../data/context';
 import type { Template } from '../../lib/entries';
 import { formatEuro, parseEuro } from '../../lib/money';
+import { formatMediumDate } from '../../lib/dates';
 import type { EntryFormValues } from './entryForm';
 
 const TYPES = [
@@ -14,13 +15,33 @@ const TYPES = [
   { value: 'transfer', label: 'Transfer' },
 ] as const;
 
+function ImportedDetails(props: {
+  cents: number;
+  date: string;
+  title: string;
+}) {
+  const { cents, date, title } = props;
+  return (
+    <div className="rounded-2xl bg-panel p-5 text-on-panel">
+      <p className="text-sm text-on-panel-muted">Your share, from Splitwise</p>
+      <p className="text-3xl font-bold tabular-nums">{formatEuro(cents)}</p>
+      <p className="pt-2 font-semibold wrap-anywhere">
+        {title || 'No description'}
+      </p>
+      <p className="text-sm text-on-panel-muted">{formatMediumDate(date)}</p>
+    </div>
+  );
+}
+
 /** The fields shared by entries and repeating entries. */
 export function EntryFields(props: {
   /** What is being edited. Its archived account or category stays available. */
   saved: Template | undefined;
   dateLabel: string;
+  /** Splitwise decides amount, date and title, so they are only shown. */
+  isImported?: boolean;
 }) {
-  const { saved, dateLabel } = props;
+  const { saved, dateLabel, isImported = false } = props;
   const book = useBook();
   const {
     register,
@@ -29,7 +50,10 @@ export function EntryFields(props: {
     control,
     formState: { errors },
   } = useFormContext<EntryFormValues>();
-  const [type, amount] = useWatch({ control, name: ['type', 'amount'] });
+  const [type, amount, date, title] = useWatch({
+    control,
+    name: ['type', 'amount', 'date', 'title'],
+  });
 
   const cents = parseEuro(amount);
   const categories = book.categories.filter(
@@ -52,34 +76,40 @@ export function EntryFields(props: {
 
   return (
     <>
-      <SegmentedControl
-        label="Type"
-        options={TYPES}
-        value={type}
-        onChange={(next) => {
-          setValue('type', next);
-          setValue('categoryId', '');
-          clearErrors();
-        }}
-      />
-
-      <Field
-        label="Amount in euros"
-        error={errors.amount?.message}
-        hint={cents ? `Saved as ${formatEuro(cents)}` : 'For example 12,50'}
-      >
-        {(field) => (
-          <input
-            {...field}
-            {...register('amount')}
-            inputMode="decimal"
-            autoComplete="off"
-            autoFocus={!saved}
-            placeholder="0,00"
-            className={`${inputClass} py-3 text-3xl font-bold tabular-nums`}
+      {isImported ? (
+        <ImportedDetails cents={cents ?? 0} date={date} title={title} />
+      ) : (
+        <>
+          <SegmentedControl
+            label="Type"
+            options={TYPES}
+            value={type}
+            onChange={(next) => {
+              setValue('type', next);
+              setValue('categoryId', '');
+              clearErrors();
+            }}
           />
-        )}
-      </Field>
+
+          <Field
+            label="Amount in euros"
+            error={errors.amount?.message}
+            hint={cents ? `Saved as ${formatEuro(cents)}` : 'For example 12,50'}
+          >
+            {(field) => (
+              <input
+                {...field}
+                {...register('amount')}
+                inputMode="decimal"
+                autoComplete="off"
+                autoFocus={!saved}
+                placeholder="0,00"
+                className={`${inputClass} py-3 text-3xl font-bold tabular-nums`}
+              />
+            )}
+          </Field>
+        </>
+      )}
 
       {type !== 'transfer' && (
         <fieldset aria-describedby="category-error">
@@ -144,28 +174,32 @@ export function EntryFields(props: {
             )}
           </Field>
         )}
-        <Field label={dateLabel} error={errors.date?.message}>
+        {!isImported && (
+          <Field label={dateLabel} error={errors.date?.message}>
+            {(field) => (
+              <input
+                {...field}
+                {...register('date')}
+                type="date"
+                className={inputClass}
+              />
+            )}
+          </Field>
+        )}
+      </div>
+
+      {!isImported && (
+        <Field label="Title (optional)" error={errors.title?.message}>
           {(field) => (
             <input
               {...field}
-              {...register('date')}
-              type="date"
+              {...register('title')}
+              autoComplete="off"
               className={inputClass}
             />
           )}
         </Field>
-      </div>
-
-      <Field label="Title (optional)" error={errors.title?.message}>
-        {(field) => (
-          <input
-            {...field}
-            {...register('title')}
-            autoComplete="off"
-            className={inputClass}
-          />
-        )}
-      </Field>
+      )}
       <Field label="Note (optional)" error={errors.note?.message}>
         {(field) => (
           <textarea

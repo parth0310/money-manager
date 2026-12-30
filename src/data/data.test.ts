@@ -73,6 +73,37 @@ const rent: Rule = {
 };
 const limit = { categoryId: 'rent', month: '2026-12-01', limitCents: 80_000 };
 
+/** Gives Anna the connection, with one expense waiting. */
+function addSplitwise() {
+  const own = { user_id: server.users[0]?.id ?? '' };
+  server.rows('splitwise_connections').push({
+    ...own,
+    start_date: '2027-01-01',
+    is_connected: true,
+    last_sync_at: null,
+  });
+  server.rows('splitwise_imports').push({
+    ...own,
+    id: 'waiting',
+    external_id: 1,
+    external_updated_at: '2027-01-10T00:00:00Z',
+    date: '2027-01-10',
+    title: 'Pizza',
+    amount_cents: 200,
+    status: 'pending',
+    reason: null,
+    transaction_id: null,
+    created_at: '2027-01-10T00:00:00Z',
+  });
+}
+const pizza: Entry = {
+  ...coffee,
+  id: 'pizza',
+  title: 'Pizza',
+  amountCents: 200,
+  date: '2027-01-10',
+};
+
 test('loads every entry, even when the server sends only a few at a time', async () => {
   server.maxRows = 70;
   const { load } = connect();
@@ -140,6 +171,11 @@ test('restoring a backup brings back exactly what it holds', async () => {
   await actions.saveRule(rent);
   await actions.saveBookmark({ ...coffeeTemplate, id: 'mark' });
   await actions.saveBudget(limit);
+  addSplitwise();
+  await load();
+  const [waiting] = book().imports;
+  if (!waiting) throw new Error('Nothing is waiting');
+  await actions.approveImport(waiting, pizza);
   const before = await load();
   const text = createBackup(
     await actions.fetchForBackup(),
@@ -205,4 +241,38 @@ test('a budget can be changed for the same month without a second row', async ()
   await actions.saveBudget(limit);
   await actions.saveBudget({ ...limit, limitCents: 90_000 });
   expect((await load()).budgets).toEqual([{ ...limit, limitCents: 90_000 }]);
+});
+
+test('an approved expense becomes one entry, and deleting it ignores it', async () => {
+  const { actions, book, load } = connect();
+  addSplitwise();
+  const before = (await load()).entries.length;
+  const [waiting] = book().imports;
+  if (!waiting) throw new Error('Nothing is waiting');
+  await actions.approveImport(waiting, pizza);
+  const shown = book();
+  expect(shown.entries).toHaveLength(before + 1);
+  expect(await load()).toEqual(shown);
+  expect(shown.imports).toMatchObject([
+    { status: 'approved', entryId: 'pizza' },
+  ]);
+
+  await actions.deleteEntry('pizza');
+  expect((await load()).imports).toMatchObject([{ status: 'ignored' }]);
+  await actions.saveEntry({ ...pizza, isImported: true });
+  expect((await load()).imports).toMatchObject([{ status: 'approved' }]);
+});
+
+test('a failed sync says why', async () => {
+  const { actions, load } = connect();
+  await load();
+  await expect(actions.syncSplitwise()).rejects.toMatchObject({
+    code: 'not_allowed',
+    status: 403,
+  });
+  server.onSync = () => ({
+    status: 200,
+    body: { added: 2, updated: 0, deleted: 0, failed: 0, not_imported: 0 },
+  });
+  expect(await actions.syncSplitwise()).toMatchObject({ added: 2 });
 });

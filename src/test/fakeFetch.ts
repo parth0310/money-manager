@@ -13,7 +13,7 @@ export function answerFetchWith(server: FakeSupabase) {
     });
     return new Response(body === null ? null : JSON.stringify(body), {
       status,
-      headers,
+      headers: { 'content-type': 'application/json', ...headers },
     });
   });
 }

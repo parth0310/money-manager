@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import {
   expectToBeAccessible,
   expectToFitSmallPhone,
+  addSplitwise,
   startSignedIn,
 } from './helpers';
 
@@ -25,6 +26,8 @@ const SCREENS = [
   '/stats?period=year',
   '/stats?type=budget',
   '/stats/budget/groceries?type=budget',
+  '/more/splitwise',
+  '/more/splitwise/pizza',
   '/more/export',
   '/more/backup',
 ];
@@ -35,7 +38,7 @@ async function open(page: Page, path: string) {
 }
 
 test.beforeEach(async ({ page }) => {
-  await startSignedIn(page);
+  addSplitwise(await startSignedIn(page));
 });
 
 test('adds, edits, deletes and restores an entry', async ({ page }) => {

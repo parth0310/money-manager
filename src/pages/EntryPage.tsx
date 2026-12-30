@@ -83,7 +83,8 @@ function EntryForm({ entry }: { entry?: Entry }) {
   });
 
   const save = form.handleSubmit(async (values) => {
-    if (!(await run(() => book.saveEntry(toEntry(id, values))))) return;
+    const next = { ...toEntry(id, values), isImported: entry?.isImported };
+    if (!(await run(() => book.saveEntry(next)))) return;
     void book.rememberAccount(values.accountId);
     showToast(entry ? 'Changes saved' : 'Entry added');
     goBack();
@@ -110,7 +111,11 @@ function EntryForm({ entry }: { entry?: Entry }) {
             void save(event);
           }}
         >
-          <EntryFields saved={entry} dateLabel="Date" />
+          <EntryFields
+            saved={entry}
+            dateLabel="Date"
+            isImported={entry?.isImported}
+          />
 
           <FormError message={problem} />
           <div className="flex flex-col gap-2 sm:flex-row-reverse">
@@ -147,7 +152,11 @@ function EntryForm({ entry }: { entry?: Entry }) {
         <ConfirmDialog
           open={isDeleting}
           title="Delete this entry?"
-          text="You can undo this for a few seconds afterwards."
+          text={
+            entry.isImported
+              ? 'Its Splitwise expense is then ignored. You can bring it back under More, then Splitwise.'
+              : 'You can undo this for a few seconds afterwards.'
+          }
           confirmLabel="Delete"
           onClose={() => {
             setIsDeleting(false);
