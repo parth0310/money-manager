@@ -395,7 +395,15 @@ export type Database = {
           updated_at?: string;
           user_id?: string;
         };
-        Relationships: [];
+        Relationships: [
+          {
+            foreignKeyName: 'splitwise_imports_transaction';
+            columns: ['transaction_id', 'user_id'];
+            isOneToOne: false;
+            referencedRelation: 'transactions';
+            referencedColumns: ['id', 'user_id'];
+          },
+        ];
       };
       splitwise_syncs: {
         Row: {
@@ -527,6 +535,16 @@ export type Database = {
     };
     Functions: {
       add_due_entries: { Args: Record<PropertyKey, never>; Returns: number };
+      apply_splitwise: {
+        Args: {
+          changes: Json;
+          failed_count: number;
+          sync_problem?: string;
+          synced_until: string;
+          target_user: string;
+        };
+        Returns: Json;
+      };
       approve_import: {
         Args: {
           account: string;
@@ -537,15 +555,11 @@ export type Database = {
         };
         Returns: undefined;
       };
+      delete_my_user: { Args: Record<PropertyKey, never>; Returns: undefined };
       disconnect_splitwise: {
         Args: { delete_entries: boolean };
         Returns: undefined;
       };
-      review_import: {
-        Args: { decision: string; import_id: string };
-        Returns: undefined;
-      };
-      delete_my_user: { Args: Record<PropertyKey, never>; Returns: undefined };
       merge_category: {
         Args: { from_id: string; into_id: string };
         Returns: undefined;
@@ -557,6 +571,10 @@ export type Database = {
       order_accounts: { Args: { ids: string[] }; Returns: undefined };
       order_categories: { Args: { ids: string[] }; Returns: undefined };
       restore_backup: { Args: { backup: Json }; Returns: undefined };
+      review_import: {
+        Args: { decision: string; import_id: string };
+        Returns: undefined;
+      };
       set_up_user: { Args: { display_name: string }; Returns: undefined };
     };
     Enums: {
