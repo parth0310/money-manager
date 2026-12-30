@@ -32,7 +32,11 @@ export default defineConfig({
         ],
       },
       // Keeps only the app itself. Nobody's data ever goes in here.
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png}'],
+        // Shows notifications.
+        importScripts: ['push.js'],
+      },
     }),
   ],
   build: {

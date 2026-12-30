@@ -18,6 +18,7 @@ const config = {
   publishableKey: defaultKey('SUPABASE_PUBLISHABLE_KEYS'),
   secretKey: defaultKey('SUPABASE_SECRET_KEYS'),
   splitwiseKey: Deno.env.get('SPLITWISE_API_KEY'),
+  pushKey: Deno.env.get('PUSH_PRIVATE_KEY'),
   fetch,
   wait: (seconds: number) =>
     new Promise<void>((resolve) => setTimeout(resolve, seconds * 1000)),

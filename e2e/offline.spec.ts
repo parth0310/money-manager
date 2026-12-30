@@ -136,6 +136,9 @@ test('describes itself so that phones can install it', async ({ request }) => {
     start_url: string;
     icons: { src: string }[];
   };
+  // The background script that shows notifications.
+  expect(await (await request.get('./sw.js')).text()).toContain('push.js');
+  expect((await request.get('./push.js')).ok()).toBe(true);
   expect(manifest).toMatchObject({
     name: 'Pfennig',
     display: 'standalone',

@@ -9,6 +9,7 @@ import { useBook } from '../data/context';
 import { useAction } from '../data/useAction';
 import { Disconnect } from '../features/splitwise/Disconnect';
 import { ImportList } from '../features/splitwise/ImportList';
+import { Notifications } from '../features/splitwise/Notifications';
 import { formatMediumDate, formatMoment } from '../lib/dates';
 import {
   describeCounts,
@@ -198,6 +199,7 @@ export function SplitwisePage() {
           </Collapsed>
         )}
       </div>
+      {isConnected && <Notifications />}
       {isConnected && <Disconnect />}
     </div>
   );

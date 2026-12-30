@@ -12,6 +12,7 @@ import {
   NavLink,
   Outlet,
   useLocation,
+  useNavigate,
   useNavigationType,
 } from 'react-router';
 import { useIsReadOnly } from '../lib/online';
@@ -31,6 +32,20 @@ export function AppShell() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
   const isReadOnly = useIsReadOnly();
+  const navigate = useNavigate();
+
+  // Somebody tapped a notification while the app was open.
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const { serviceWorker } = navigator;
+    const open = ({ data }: MessageEvent<{ open?: string } | null>) => {
+      if (data?.open === 'review') void navigate('/more/splitwise');
+    };
+    serviceWorker.addEventListener('message', open);
+    return () => {
+      serviceWorker.removeEventListener('message', open);
+    };
+  }, [navigate]);
 
   // New screens start at the top. Going back keeps the old position.
   useEffect(() => {

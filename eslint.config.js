@@ -35,5 +35,9 @@ export default defineConfig(
       ],
     },
   },
+  {
+    files: ['public/push.js'],
+    languageOptions: { globals: globals.serviceworker },
+  },
   prettier,
 );

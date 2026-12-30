@@ -198,6 +198,45 @@ export type Database = {
         };
         Relationships: [];
       };
+      push_devices: {
+        Row: {
+          auth: string;
+          created_at: string;
+          endpoint: string;
+          id: string;
+          p256dh: string;
+          session_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          auth: string;
+          created_at?: string;
+          endpoint: string;
+          id?: string;
+          p256dh: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Update: {
+          auth?: string;
+          created_at?: string;
+          endpoint?: string;
+          id?: string;
+          p256dh?: string;
+          session_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: 'push_devices_user_id_fkey';
+            columns: ['user_id'];
+            isOneToOne: false;
+            referencedRelation: 'splitwise_connections';
+            referencedColumns: ['user_id'];
+          },
+        ];
+      };
       recurring_rules: {
         Row: {
           account_id: string;
@@ -328,6 +367,7 @@ export type Database = {
           created_at: string;
           is_connected: boolean;
           last_sync_at: string | null;
+          push_key: string | null;
           start_date: string;
           updated_at: string;
           user_id: string;
@@ -337,6 +377,7 @@ export type Database = {
           created_at?: string;
           is_connected?: boolean;
           last_sync_at?: string | null;
+          push_key?: string | null;
           start_date?: string;
           updated_at?: string;
           user_id: string;
@@ -345,6 +386,7 @@ export type Database = {
           created_at?: string;
           is_connected?: boolean;
           last_sync_at?: string | null;
+          push_key?: string | null;
           start_date?: string;
           updated_at?: string;
           user_id?: string;

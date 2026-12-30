@@ -352,6 +352,34 @@ test('syncs with Splitwise, for the owner only', async () => {
   expect((await fetchBook(device)).imports).toEqual([]);
 });
 
+test('a device gets notifications only while its session lasts', async () => {
+  const server = newDevice(secretKey);
+  const devices = async () => {
+    const { data, error } = await server.from('push_devices').select('id');
+    expect(error).toBeNull();
+    return data?.length;
+  };
+  const add = async ({ device }: Awaited<ReturnType<typeof signIn>>) => {
+    const { error } = await device.from('push_devices').insert({
+      endpoint: `https://web.push.apple.com/${crypto.randomUUID()}`,
+      p256dh: 'A'.repeat(87),
+      auth: 'B'.repeat(22),
+    });
+    return error?.code;
+  };
+  const [phone, mac] = [await signIn(ANNA), await signIn(ANNA)];
+  expect(await add(phone)).toBeUndefined();
+  expect(await add(mac)).toBeUndefined();
+  expect(await add(await signIn(BEN))).toBe('23503');
+  expect(await devices()).toBe(2);
+  await phone.device.auth.refreshSession();
+  expect(await devices()).toBe(2);
+  await phone.device.auth.signOut({ scope: 'local' });
+  expect(await devices()).toBe(1);
+  await mac.device.auth.signOut({ scope: 'global' });
+  expect(await devices()).toBe(0);
+});
+
 test('changing the password signs out the other devices', async () => {
   const other = await signIn(ANNA);
   const { device } = await signIn(ANNA);

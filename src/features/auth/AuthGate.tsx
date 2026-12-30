@@ -9,6 +9,7 @@ import {
   type DeviceCopy,
 } from '../../data/deviceCopy';
 import { describeProblem, SIGN_IN_AGAIN } from '../../lib/problems';
+import { forgetPush } from '../../lib/push';
 import { SESSION_KEY, supabase } from '../../lib/supabase';
 import { AuthContext, type Auth } from './context';
 import { FirstSetup } from './FirstSetup';
@@ -47,6 +48,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
       if (event === 'SIGNED_OUT') {
         setNotice(plannedNotice.current ?? SIGN_IN_AGAIN);
         void removeDeviceCopy();
+        void forgetPush();
       }
       // Without internet an expired session cannot be renewed, but it is
       // still saved. The user stays signed in and can read the device's copy.

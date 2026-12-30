@@ -116,6 +116,7 @@ function createTables(): Record<string, Row[]> {
     splitwise_connections: [],
     splitwise_imports: [],
     splitwise_syncs: [],
+    push_devices: [],
   };
 }
 

@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { convertExpense, type Change } from './convert.ts';
+import { notifyDevices } from './notify.ts';
 import {
   readExpenses,
   readUserId,
@@ -12,6 +13,8 @@ export interface Config extends Tools {
   publishableKey: string;
   secretKey: string;
   splitwiseKey: string | undefined;
+  /** Signs notifications. */
+  pushKey?: string | undefined;
 }
 
 const HOUR = 3_600_000;
@@ -150,7 +153,15 @@ export async function handleSync(
       await save([], 0, 'sync_failed');
       return refuse(500, 'sync_failed');
     }
-    return answer(200, saved.data as object);
+    const counts = saved.data as { added: number };
+    // After "Sync now" the person is looking at the list already.
+    if (request.headers.has('x-schedule-token') && counts.added > 0) {
+      await notifyDevices(server, userId, {
+        pushKey: config.pushKey,
+        fetch: config.fetch,
+      }).catch(() => undefined);
+    }
+    return answer(200, counts);
   } catch (caught) {
     const code = caught instanceof SyncProblem ? caught.code : 'sync_failed';
     await save([], 0, code);
