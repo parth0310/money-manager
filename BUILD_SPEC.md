@@ -244,3 +244,39 @@ Web push notifications when new Splitwise expenses are waiting for review.
 2. List anything unclear, risky or contradictory, and suggest improvements.
 3. Give me a plan for **Phase 0 only**.
 4. Wait for my approval.
+
+## 11. Status and decisions
+
+The sections above are the original plan. Where a decision below differs, the decision wins.
+
+| Phase | Status |
+|---|---|
+| 0 Setup | Finished |
+| 1 Design | Finished |
+| 2 Backend and sign-in | Finished |
+| 3 Core app | Finished |
+| 4 Export, backup and PWA | Finished |
+| 5 Everyday extras | Finished |
+| 6 Splitwise | "Sync now" and the review list are live. The sync every 6 hours is built and tested, but not switched on yet |
+| 7 Notifications (optional) | Not started, needs an approved plan |
+
+**Transactions (3.1)**
+- Views: Daily (one day), Monthly (entries grouped by day, the default), Yearly (what each month added) and Calendar
+
+**Stats (3.3)**
+- The year lists each month's result and ends with the final balance after all expenses
+
+**More (3.5)**
+- No carry-over. Every month starts at 0
+- The light theme is the default, also when the device uses dark mode
+
+**Splitwise (8)**
+- Only my own share is imported, as one expense from the account I choose. There are no transfers and no "Splitwise" account
+- Repayments are not imported
+- Expenses that somebody else and I paid together, or that are not in EUR, are only listed
+- Only expenses dated 1 January 2027 or later are imported
+- Amount, date and title of an imported entry can be changed only in Splitwise
+- Possible later: money I get back as a plus, shared payments, automatic approval
+
+**Lighthouse (6)**
+- Measured on 30 December 2026 on the live sign-in page: 100 for performance, accessibility and best practices
