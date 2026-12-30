@@ -1,8 +1,10 @@
 import { Plus } from 'lucide-react';
 import { Link } from 'react-router';
+import { useIsOffline } from '../lib/online';
 
 /** The floating button on phones. The sidebar has its own on desktop. */
 export function AddEntryButton({ query = '' }: { query?: string }) {
+  if (useIsOffline()) return null;
   return (
     <Link
       to={`/entry/new${query}`}

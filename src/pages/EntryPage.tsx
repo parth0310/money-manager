@@ -76,7 +76,7 @@ function EntryForm({ entry }: { entry?: Entry }) {
   const [isDeleting, setIsDeleting] = useState(false);
   // Stays the same when saving is repeated, so there is never a duplicate.
   const [id] = useState(() => entry?.id ?? crypto.randomUUID());
-  const { run, runQuietly, isBusy, problem } = useAction();
+  const { run, runQuietly, isBusy, isBlocked, problem } = useAction();
 
   const {
     register,
@@ -267,7 +267,7 @@ function EntryForm({ entry }: { entry?: Entry }) {
         <div className="flex flex-col gap-2 sm:flex-row-reverse">
           <button
             type="submit"
-            disabled={isBusy}
+            disabled={isBlocked}
             className={`${primaryButton} sm:flex-1`}
           >
             {submitLabel(entry ? 'Save changes' : 'Add entry', isBusy, problem)}
@@ -275,7 +275,7 @@ function EntryForm({ entry }: { entry?: Entry }) {
           {entry && (
             <button
               type="button"
-              disabled={isBusy}
+              disabled={isBlocked}
               className={dangerButton}
               onClick={() => {
                 setIsDeleting(true);

@@ -14,6 +14,8 @@ import {
   useLocation,
   useNavigationType,
 } from 'react-router';
+import { useIsOffline } from '../lib/online';
+import { ConnectionNote } from './ConnectionNote';
 import { Logo } from './Logo';
 import { LoadingState } from './states';
 
@@ -28,6 +30,7 @@ const TABS = [
 export function AppShell() {
   const { pathname } = useLocation();
   const navigationType = useNavigationType();
+  const isOffline = useIsOffline();
 
   // New screens start at the top. Going back keeps the old position.
   useEffect(() => {
@@ -39,13 +42,17 @@ export function AppShell() {
       <header className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-card pb-[env(safe-area-inset-bottom)] lg:sticky lg:top-0 lg:h-dvh lg:w-60 lg:shrink-0 lg:border-t-0 lg:border-r lg:p-5">
         <div className="hidden lg:block">
           <Logo />
-          <Link
-            to="/entry/new"
-            className="mt-8 mb-4 flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-on-brand hover:bg-brand-strong"
-          >
-            <Plus aria-hidden size={20} />
-            Add entry
-          </Link>
+          <div className="mt-8 mb-4 min-h-11">
+            {!isOffline && (
+              <Link
+                to="/entry/new"
+                className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-brand font-semibold text-on-brand hover:bg-brand-strong"
+              >
+                <Plus aria-hidden size={20} />
+                Add entry
+              </Link>
+            )}
+          </div>
         </div>
         <nav aria-label="Main">
           <ul className="grid grid-cols-4 lg:grid-cols-1 lg:gap-1">
@@ -66,6 +73,7 @@ export function AppShell() {
       </header>
 
       <main className="min-w-0 flex-1 px-4 pt-[env(safe-area-inset-top)] pb-[calc(9rem+env(safe-area-inset-bottom))] lg:px-10 lg:py-6">
+        <ConnectionNote />
         <Suspense fallback={<LoadingState />}>
           <Outlet />
         </Suspense>

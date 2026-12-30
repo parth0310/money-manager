@@ -67,7 +67,7 @@ function AccountById({ id }: { id: string | undefined }) {
 
 function AccountForm({ account }: { account?: Account }) {
   const { accounts, entries, saveAccount, deleteAccount } = useBook();
-  const { run, runQuietly, isBusy, problem } = useAction();
+  const { run, runQuietly, isBusy, isBlocked, problem } = useAction();
   // Stays the same when saving is repeated, so there is never a duplicate.
   const [id] = useState(() => account?.id ?? crypto.randomUUID());
   const showToast = useToast();
@@ -183,7 +183,7 @@ function AccountForm({ account }: { account?: Account }) {
         <FormError message={problem} />
         <button
           type="submit"
-          disabled={isBusy}
+          disabled={isBlocked}
           className={`${primaryButton} w-full`}
         >
           {submitLabel(
@@ -196,6 +196,7 @@ function AccountForm({ account }: { account?: Account }) {
           <div className="space-y-2 border-t border-line pt-5">
             <button
               type="button"
+              disabled={isBlocked}
               className={`${secondaryButton} w-full`}
               onClick={() => {
                 void run(() =>
@@ -218,6 +219,7 @@ function AccountForm({ account }: { account?: Account }) {
             ) : (
               <button
                 type="button"
+                disabled={isBlocked}
                 className={`${dangerButton} w-full`}
                 onClick={() => {
                   setIsDeleting(true);

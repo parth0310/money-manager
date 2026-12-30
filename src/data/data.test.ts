@@ -6,6 +6,7 @@ import type { Entry } from '../lib/entries';
 import { answerFetchWith } from '../test/fakeFetch';
 import { FAKE_URL, FakeSupabase } from '../test/fakeSupabase';
 import { BOOK_KEY, createActions } from './actions';
+import { createBackup, parseBackup } from '../lib/backup';
 import { fetchBook, type Book } from './book';
 
 let server: FakeSupabase;
@@ -30,7 +31,7 @@ function connect() {
   };
   const load = () =>
     client.query({ queryKey: BOOK_KEY, queryFn: () => fetchBook(db) });
-  return { actions, book, load };
+  return { actions, book, client, load };
 }
 
 const coffee: Entry = {
@@ -103,4 +104,36 @@ test('a refused change is reported and not shown', async () => {
     code: '23503',
   });
   expect(book().accounts.some(({ id }) => id === 'bank')).toBe(true);
+});
+
+test('restoring a backup brings back exactly what it holds', async () => {
+  const { actions, book, load } = connect();
+  const before = await load();
+  const text = createBackup(
+    await actions.fetchForBackup(),
+    '2026-12-29T12:00:00Z',
+  );
+  await actions.saveEntry(coffee);
+  await actions.setMonthStartDay(25);
+  await actions.deleteEntry(before.entries[0]?.id ?? '');
+  const result = parseBackup(text);
+  if (result.problem !== undefined) throw new Error(result.problem);
+
+  await actions.restoreBackup(result.backup);
+  expect(book()).toEqual(before);
+  expect(await load()).toEqual(before);
+});
+
+test('a change during a refresh does not leave old data on the screen', async () => {
+  const { actions, book, load } = connect();
+  const old = await load();
+  await actions.saveEntry(coffee);
+  // The screen starts with an old copy and is just loading the newest data.
+  const { actions: later, book: screen, client, load: refresh } = connect();
+  client.setQueryData(BOOK_KEY, old, { updatedAt: 1 });
+  const refreshing = refresh().catch(() => undefined);
+  await later.saveEntry({ ...coffee, id: 'tea', title: 'Tea' });
+  await refreshing;
+  await refresh();
+  expect(screen().entries).toHaveLength(book().entries.length + 1);
 });

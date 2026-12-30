@@ -1,13 +1,15 @@
 import { useState } from 'react';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../features/auth/context';
-import { describeProblem, SIGN_IN_AGAIN } from '../lib/problems';
+import { useIsOffline } from '../lib/online';
+import { describeProblem, OFFLINE, SIGN_IN_AGAIN } from '../lib/problems';
 import { RequestFailed } from './book';
 
 /** Runs a change and explains what to do if it fails. */
 export function useAction() {
   const { signOut } = useAuth();
   const showToast = useToast();
+  const isOffline = useIsOffline();
   const [isBusy, setIsBusy] = useState(false);
   const [problem, setProblem] = useState('');
 
@@ -16,6 +18,7 @@ export function useAction() {
     action: () => Promise<void>,
     messages: Record<string, string> = {},
   ): Promise<string | undefined> {
+    if (!navigator.onLine) return OFFLINE;
     try {
       await action();
       return undefined;
@@ -30,6 +33,8 @@ export function useAction() {
 
   return {
     isBusy,
+    /** Changes are switched off while saving and without internet. */
+    isBlocked: isBusy || isOffline,
     /** What went wrong, to be shown next to the button. */
     problem,
     /** For forms. Returns true if it worked. */

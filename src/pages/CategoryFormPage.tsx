@@ -69,7 +69,7 @@ function CategoryById({ id }: { id: string | undefined }) {
 function CategoryForm(props: { initial: Category; isNew: boolean }) {
   const { initial, isNew } = props;
   const { saveCategory } = useBook();
-  const { run, isBusy, problem } = useAction();
+  const { run, isBusy, isBlocked, problem } = useAction();
   const showToast = useToast();
   const goBack = useGoBack('/more/categories');
   const [draft, setDraft] = useState(initial);
@@ -156,7 +156,7 @@ function CategoryForm(props: { initial: Category; isNew: boolean }) {
         <FormError message={problem} />
         <button
           type="submit"
-          disabled={isBusy}
+          disabled={isBlocked}
           className={`${primaryButton} w-full`}
         >
           {submitLabel(
@@ -174,7 +174,7 @@ function CategoryForm(props: { initial: Category; isNew: boolean }) {
 function CategoryActions(props: { category: Category; onDone: () => void }) {
   const { category, onDone } = props;
   const { categories, saveCategory, mergeCategory } = useBook();
-  const { run, isBusy, problem } = useAction();
+  const { run, isBlocked, problem } = useAction();
   const showToast = useToast();
   const [targetId, setTargetId] = useState('');
   const [isMerging, setIsMerging] = useState(false);
@@ -185,7 +185,7 @@ function CategoryActions(props: { category: Category; onDone: () => void }) {
       <FormError message={problem} />
       <button
         type="button"
-        disabled={isBusy}
+        disabled={isBlocked}
         className={`${secondaryButton} w-full`}
         onClick={() => {
           void run(() =>
@@ -231,6 +231,7 @@ function CategoryActions(props: { category: Category; onDone: () => void }) {
       {target && (
         <button
           type="button"
+          disabled={isBlocked}
           className={`${secondaryButton} w-full`}
           onClick={() => {
             setIsMerging(true);

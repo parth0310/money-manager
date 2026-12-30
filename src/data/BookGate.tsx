@@ -2,12 +2,14 @@ import { use } from 'react';
 import { Outlet } from 'react-router';
 import { ErrorState, LoadingState } from '../components/states';
 import { todayInBerlin } from '../lib/dates';
+import { useIsOffline } from '../lib/online';
 import { describeProblem } from '../lib/problems';
 import { BookContext, BookSourceContext } from './context';
 
 /** Opens the screens inside it once the data has arrived. */
 export function BookGate() {
   const source = use(BookSourceContext);
+  const isOffline = useIsOffline();
   if (!source) throw new Error('BookGate needs a BookProvider around it');
   const { query, ...rest } = source;
   const { data, error } = query;
@@ -38,6 +40,9 @@ export function BookGate() {
         ...book,
         monthStartDay: settings.monthStartDay,
         theme: settings.theme,
+        lastBackupAt: settings.lastBackupAt,
+        startedAt: settings.startedAt,
+        isOffline,
         lastAccountId: suggested?.id ?? '',
         // Every refresh draws this again, so the date is right the next day.
         today: todayInBerlin(),

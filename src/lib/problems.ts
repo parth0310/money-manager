@@ -14,6 +14,9 @@ export interface Problem {
 
 export const SIGN_IN_AGAIN = 'Please sign in again.';
 
+export const OFFLINE =
+  'You are offline. Connect to the internet, then try again.';
+
 const SESSION_CODES = new Set([
   'bad_jwt',
   'no_authorization',
@@ -62,7 +65,7 @@ export function describeProblem(
   if (neverArrived(error)) {
     message = isOnline
       ? 'The server is not responding. Try again in a moment.'
-      : 'You are offline. Connect to the internet, then try again.';
+      : OFFLINE;
   }
   return { message, signInAgain: false };
 }

@@ -3,7 +3,15 @@ import type { Account } from '../lib/accounts';
 import type { Category } from '../lib/categories';
 import type { Entry } from '../lib/entries';
 import { moveWithinGroup, upsertById } from '../lib/lists';
-import { check, type Book, type Db, type Settings } from './book';
+import type { Backup } from '../lib/backup';
+import {
+  check,
+  fetchRows,
+  toBook,
+  type Book,
+  type Db,
+  type Settings,
+} from './book';
 
 export const BOOK_KEY = ['book'];
 
@@ -37,6 +45,9 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
 
   /** Shows a change after the server has accepted it. */
   async function save(send: () => Promise<unknown>, patch: Patch) {
+    // Showing the change stops a refresh that is under way. Without another
+    // one, an old copy from the device could stay on the screen.
+    const refreshAgain = client.isFetching({ queryKey: BOOK_KEY }) > 0;
     try {
       await send();
     } catch (error) {
@@ -45,6 +56,7 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
       throw error;
     }
     await show(patch);
+    if (refreshAgain) void client.invalidateQueries({ queryKey: BOOK_KEY });
   }
 
   /**
@@ -68,6 +80,7 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
     month_start_day?: number;
     theme?: string;
     last_account_id?: string;
+    last_backup_at?: string;
   }) {
     check(await db.from('settings').update(changes).eq('user_id', userId));
   }
@@ -255,6 +268,36 @@ export function createActions(db: Db, client: QueryClient, userId: string) {
           categories: book.categories.filter(({ id }) => id !== fromId),
         }),
       );
+    },
+
+    /** Everything the server has now, for a backup file. */
+    fetchForBackup: () => fetchRows(db),
+
+    /** Moves the backup reminder. The file itself is already saved. */
+    rememberBackup: async (lastBackupAt: string) => {
+      await saveQuickly(
+        () => sendSettings({ last_backup_at: lastBackupAt }),
+        patchSettings({ lastBackupAt }),
+      );
+    },
+
+    /** Replaces all data with a backup. If it fails, nothing changes. */
+    restoreBackup: async (backup: Backup) => {
+      await save(
+        async () => {
+          check(await db.rpc('restore_backup', { backup }));
+        },
+        (book) => ({
+          ...toBook(backup),
+          settings: {
+            ...toBook(backup).settings,
+            // These two describe this account, not the file.
+            lastBackupAt: book.settings.lastBackupAt,
+            startedAt: book.settings.startedAt,
+          },
+        }),
+      );
+      void client.invalidateQueries({ queryKey: BOOK_KEY });
     },
 
     setMonthStartDay: async (monthStartDay: number) => {

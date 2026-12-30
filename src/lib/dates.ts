@@ -33,7 +33,8 @@ const shortDate = formatter({
 });
 const longDate = formatter({ weekday: 'long', day: 'numeric', month: 'long' });
 
-const toUtc = (date: IsoDate) => new Date(`${date}T00:00:00Z`);
+/** Midnight in UTC, so that no time zone can move it to another day. */
+export const toUtc = (date: IsoDate) => new Date(`${date}T00:00:00Z`);
 
 export function todayInBerlin(now = new Date()): IsoDate {
   const parts = berlinDate.formatToParts(now);
@@ -89,6 +90,18 @@ export const formatShortMonth = (month: Month) =>
   shortMonthName.format(toUtc(toIsoDate(month, 1)));
 export const formatMediumDate = (date: IsoDate) =>
   mediumDate.format(toUtc(date));
+
+const berlinTime = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Berlin',
+  hour: '2-digit',
+  minute: '2-digit',
+});
+
+/** "29 Dec 2026, 13:05" in German time, the same in every browser. */
+export function formatMoment(time: number | string): string {
+  const moment = new Date(time);
+  return `${formatMediumDate(todayInBerlin(moment))}, ${berlinTime.format(moment)}`;
+}
 
 /** "21 – 27 Dec 2026" within one month, otherwise both dates in full. */
 export function formatRange(from: IsoDate, to: IsoDate): string {

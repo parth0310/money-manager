@@ -97,6 +97,7 @@ export type Database = {
           display_name: string;
           id: string;
           last_account_id: string | null;
+          last_backup_at: string | null;
           month_start_day: number;
           theme: string;
           updated_at: string;
@@ -108,6 +109,7 @@ export type Database = {
           display_name: string;
           id?: string;
           last_account_id?: string | null;
+          last_backup_at?: string | null;
           month_start_day?: number;
           theme?: string;
           updated_at?: string;
@@ -118,6 +120,7 @@ export type Database = {
           display_name?: string;
           id?: string;
           last_account_id?: string | null;
+          last_backup_at?: string | null;
           month_start_day?: number;
           theme?: string;
           updated_at?: string;
@@ -219,6 +222,7 @@ export type Database = {
       };
       order_accounts: { Args: { ids: string[] }; Returns: undefined };
       order_categories: { Args: { ids: string[] }; Returns: undefined };
+      restore_backup: { Args: { backup: Json }; Returns: undefined };
       set_up_user: { Args: { display_name: string }; Returns: undefined };
     };
     Enums: {

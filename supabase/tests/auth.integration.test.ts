@@ -6,6 +6,7 @@ import { beforeAll, expect, test } from 'vitest';
 import { resetPassword } from '../../scripts/reset-password';
 import { createActions } from '../../src/data/actions';
 import { fetchBook } from '../../src/data/book';
+import { createBackup, parseBackup } from '../../src/lib/backup';
 import type { Database } from '../../src/lib/database.types';
 
 function setting(name: string): string {
@@ -165,6 +166,41 @@ test('loads all of more than 1,000 entries, and saves changes for real', async (
   });
   expect(book.accounts).toContainEqual({ ...bank, startingBalanceCents: -500 });
   expect(book.settings).toMatchObject({ monthStartDay: 25, theme: 'dark' });
+});
+
+test('restores a full backup in one step, and only for its owner', async () => {
+  const { device, user } = await signIn(ANNA);
+  const actions = createActions(device, new QueryClient(), user.id);
+  const text = createBackup(
+    await actions.fetchForBackup(),
+    new Date().toISOString(),
+  );
+  const result = parseBackup(text);
+  if (result.problem !== undefined) throw new Error(result.problem);
+  const before = await fetchBook(device);
+  expect(before.entries).toHaveLength(2345);
+
+  await actions.rememberBackup('2026-12-29T12:00:00Z');
+  await actions.deleteEntry(before.entries[0]?.id ?? '');
+  await actions.setMonthStartDay(3);
+  await actions.restoreBackup(result.backup);
+  const after = await fetchBook(device);
+  expect(after).toEqual({
+    ...before,
+    settings: { ...before.settings, lastBackupAt: after.settings.lastBackupAt },
+  });
+  expect(Date.parse(after.settings.lastBackupAt ?? '')).toBe(
+    Date.parse('2026-12-29T12:00:00Z'),
+  );
+
+  const ben = await signIn(BEN);
+  const bens = createActions(ben.device, new QueryClient(), ben.user.id);
+  const bensBook = await fetchBook(ben.device);
+  await expect(bens.restoreBackup(result.backup)).rejects.toMatchObject({
+    code: '23505',
+  });
+  expect(await fetchBook(ben.device)).toEqual(bensBook);
+  expect((await fetchBook(device)).entries).toHaveLength(2345);
 });
 
 test('changing the password signs out the other devices', async () => {

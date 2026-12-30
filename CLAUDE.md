@@ -11,7 +11,7 @@ Personal money tracking PWA, mainly used on an iPhone. It supports several invit
 - Never ask for a secret in chat. Say where to enter it.
 - Ask before adding another large dependency, or if the spec is unclear.
 
-Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Only Export and Backup are still previews. Current phase: 4 (export, backup and PWA), waiting for plan approval.
+Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/. Phase 1 (design) is finished and approved. Phase 2 (backend and sign-in) is finished: the database is live in the Supabase project `money-manager` (Ireland, EU), and sign-in and My account work. Phase 3 (core app) is finished: all screens load and save real data, checked on iPhone and Mac. Current phase: 4 (export, backup and PWA), on the branch `phase-4-export-offline`. Next: the owner tries it, then the branch is merged.
 
 ## Design decisions that refine the spec
 
@@ -23,6 +23,10 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - The first day of the month can be changed. A month is named after the day it starts: with 25, January is 25 January to 24 February. In a month that is too short, it starts on the last day.
 - Search covers all entries, not only the month on screen.
 - These approved decisions win where section 3.1 of the spec still describes the older Daily and Monthly views.
+
+- Restore replaces everything with the backup, in one step. If anything is refused, nothing changes.
+- Without internet, the app is read-only: `useAction()` refuses changes, and buttons use `isBlocked`.
+- A new table or column with user data must be added to the backup and to `restore_backup()`.
 
 ## Commands
 
@@ -43,6 +47,10 @@ Phase 0 (setup) is finished: live at https://parth0310.github.io/money-manager/.
 - `src/lib/`: money, date and total calculations, with tests
 - `src/data/`: `book.ts` loads all of a user's data, `actions.ts` changes it, and screens use both through `useBook()`
 - `src/config.ts`: the public Supabase URL and key
+- `src/data/deviceCopy.ts`: the last loaded data in IndexedDB, for reading without internet. Raise `COPY_VERSION` when the shape of `Book` changes
+- `src/features/export/`: `tables.ts` decides what is exported, `csv.ts` and `excel.ts` only write it
+- `src/lib/backup.ts`: the backup format and its checks. Raise `VERSION` when it changes, in `restore_backup()` too, and keep reading old files
+- `src/components/UpdatePrompt.tsx`: offline opening and the update message (`vite-plugin-pwa`)
 - `src/features/auth/`: `AuthGate` shows the app only to a signed-in user who finished the first sign-in
 - `src/test/fakeSupabase.ts`: pretend server for component and browser tests, which must never reach the real project
 - `src/App.tsx`: routes. Use hash routing, because GitHub Pages has no server-side routing
@@ -58,6 +66,7 @@ The Vite `base` must match the GitHub repository name (`money-manager`).
 ## Version limits
 
 - TypeScript stays on 6.0 until typescript-eslint supports 7.
+- `glob` is overridden for `workbox-build` in `package.json`, because its own version has security warnings. Remove this once `workbox-build` is updated.
 - jsdom stays on 29 until local Node is at least 24.15.
 
 ## Database rules

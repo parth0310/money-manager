@@ -1,5 +1,6 @@
 import type { User } from '@supabase/supabase-js';
 import { createContext, use } from 'react';
+import type { DeviceCopy } from '../../data/deviceCopy';
 import type { Problem } from '../../lib/problems';
 
 export interface Auth {
@@ -11,6 +12,8 @@ export interface Auth {
     scope: 'local' | 'global',
     notice?: string,
   ) => Promise<Problem | null>;
+  /** What this device had saved when the app was opened. */
+  copy: DeviceCopy | null;
 }
 
 export const AuthContext = createContext<Auth | null>(null);

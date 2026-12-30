@@ -22,7 +22,7 @@ interface CategoryListProps {
 
 function CategoryList({ categories, isReordering }: CategoryListProps) {
   const { moveCategory } = useBook();
-  const { runQuietly } = useAction();
+  const { runQuietly, isBlocked } = useAction();
   return (
     <ul className={cardClass}>
       {categories.map((category, index) => {
@@ -44,6 +44,7 @@ function CategoryList({ categories, isReordering }: CategoryListProps) {
                   name={category.name}
                   isFirst={index === 0}
                   isLast={index === categories.length - 1}
+                  isBlocked={isBlocked}
                   onMove={(direction) => {
                     runQuietly(() => moveCategory(category.id, direction));
                   }}

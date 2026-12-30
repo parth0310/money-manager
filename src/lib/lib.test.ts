@@ -6,6 +6,7 @@ import {
   shiftMonths,
   todayInBerlin,
   weekdayIndex,
+  formatMoment,
 } from './dates';
 import {
   filterEntries,
@@ -204,4 +205,9 @@ test('moves an item past others in the same group only', () => {
       .join('');
   expect(move('b', -1)).toBe('bxa');
   expect(move('a', -1)).toBe('axb');
+});
+
+test('moments are shown in German time, in summer and winter', () => {
+  expect(formatMoment('2026-12-29T23:30:00Z')).toBe('30 Dec 2026, 00:30');
+  expect(formatMoment('2026-07-01T12:05:00Z')).toBe('1 Jul 2026, 14:05');
 });

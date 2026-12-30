@@ -31,7 +31,7 @@ interface AccountGroupProps {
 function AccountGroup(props: AccountGroupProps) {
   const { title, accounts, balances, isReordering } = props;
   const { moveAccount } = useBook();
-  const { runQuietly } = useAction();
+  const { runQuietly, isBlocked } = useAction();
   if (accounts.length === 0) return null;
 
   return (
@@ -58,6 +58,7 @@ function AccountGroup(props: AccountGroupProps) {
                     name={account.name}
                     isFirst={index === 0}
                     isLast={index === accounts.length - 1}
+                    isBlocked={isBlocked}
                     onMove={(direction) => {
                       runQuietly(() => moveAccount(account.id, direction));
                     }}

@@ -10,7 +10,13 @@ export default defineConfig({
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never' }]] : 'list',
-  use: { baseURL: url, trace: 'on-first-retry' },
+  // The offline copy of the app would hide requests from the tests. The test
+  // for opening without internet switches it on.
+  use: {
+    baseURL: url,
+    trace: 'on-first-retry',
+    serviceWorkers: 'block',
+  },
   projects: [
     { name: 'iphone', use: { ...devices['iPhone 15'] } },
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

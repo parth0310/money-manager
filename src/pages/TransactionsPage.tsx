@@ -6,6 +6,7 @@ import { SegmentedControl } from '../components/SegmentedControl';
 import { Summary } from '../components/Summary';
 import { useQueryState } from '../components/useQueryState';
 import { useBook } from '../data/context';
+import { BackupReminder } from '../features/backup/BackupReminder';
 import { EntryList } from '../features/entries/EntryList';
 import { CalendarView } from '../features/transactions/CalendarView';
 import { YearlyView } from '../features/transactions/YearlyView';
@@ -140,6 +141,7 @@ export function TransactionsPage() {
           className="lg:w-96"
         />
       </div>
+      <BackupReminder />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 pt-1 lg:grid-cols-[minmax(0,1fr)_17rem] lg:items-start lg:gap-8 lg:pt-4">
         <div className="lg:sticky lg:top-24 lg:order-last">

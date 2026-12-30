@@ -4,6 +4,7 @@ interface MoveButtonsProps {
   name: string;
   isFirst: boolean;
   isLast: boolean;
+  isBlocked: boolean;
   onMove: (direction: -1 | 1) => void;
 }
 
@@ -11,13 +12,13 @@ const buttonClass =
   'grid size-11 place-items-center rounded-full text-brand hover:bg-brand-soft aria-disabled:cursor-default aria-disabled:text-ink-muted aria-disabled:opacity-40';
 
 export function MoveButtons(props: MoveButtonsProps) {
-  const { name, isFirst, isLast, onMove } = props;
+  const { name, isFirst, isLast, isBlocked, onMove } = props;
   return (
     <span className="flex">
       <button
         type="button"
         aria-label={`Move ${name} up`}
-        aria-disabled={isFirst}
+        aria-disabled={isFirst || isBlocked}
         className={buttonClass}
         onClick={() => {
           onMove(-1);
@@ -28,7 +29,7 @@ export function MoveButtons(props: MoveButtonsProps) {
       <button
         type="button"
         aria-label={`Move ${name} down`}
-        aria-disabled={isLast}
+        aria-disabled={isLast || isBlocked}
         className={buttonClass}
         onClick={() => {
           onMove(1);

@@ -3,6 +3,7 @@ interface SegmentedControlProps<T extends string> {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -11,6 +12,7 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  disabled = false,
   className = '',
 }: SegmentedControlProps<T>) {
   return (
@@ -23,11 +25,12 @@ export function SegmentedControl<T extends string>({
         <button
           key={option.value}
           type="button"
+          disabled={disabled}
           aria-pressed={option.value === value}
           onClick={() => {
             onChange(option.value);
           }}
-          className="min-h-11 rounded-lg text-sm font-medium text-ink-muted hover:text-ink aria-pressed:bg-thumb aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm"
+          className="min-h-11 rounded-lg text-sm font-medium text-ink-muted hover:text-ink aria-pressed:bg-thumb aria-pressed:font-semibold aria-pressed:text-ink aria-pressed:shadow-sm disabled:cursor-default disabled:opacity-60"
         >
           {option.label}
         </button>

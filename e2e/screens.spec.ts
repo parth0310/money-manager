@@ -91,7 +91,12 @@ test('searches and filters entries', async ({ page }) => {
   await open(page, '/');
   await page.getByRole('link', { name: 'Search and filter' }).click();
   await page.getByLabel('Title or note').fill('bicycle');
-  await expect(page.getByRole('status').first()).toContainText('2 entries');
+  await expect(
+    page
+      .getByRole('main')
+      .getByText(/entr(y|ies)/)
+      .first(),
+  ).toContainText('2 entries');
   await page.getByLabel('Type').selectOption('Income');
   await expect(page.getByText('Nothing found')).toBeVisible();
   await page.getByRole('button', { name: 'Clear all' }).click();

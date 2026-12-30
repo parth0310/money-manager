@@ -21,6 +21,11 @@ interface FakeUser {
 type Value = string | number | null;
 type Row = Record<string, Value>;
 
+type BackupContent = { settings: Row } & Record<
+  'accounts' | 'categories' | 'transactions',
+  Row[]
+>;
+
 export interface FakeRequest {
   method: string;
   url: string;
@@ -54,6 +59,8 @@ function createTables(): Record<string, Row[]> {
         month_start_day: 1,
         theme: 'light',
         last_account_id: 'card',
+        last_backup_at: null,
+        created_at: '2026-12-20T00:00:00Z',
       },
     ],
     accounts: INVENTED_ACCOUNTS.map((account, index) => ({
@@ -86,6 +93,7 @@ function createTables(): Record<string, Row[]> {
       account_id: entry.accountId,
       category_id: entry.type === 'transfer' ? null : entry.categoryId,
       to_account_id: entry.type === 'transfer' ? entry.toAccountId : null,
+      source: 'manual',
       deleted_at: null,
     })),
   };
@@ -214,6 +222,7 @@ export class FakeSupabase {
           month_start_day: 1,
           theme: 'light',
           last_account_id: null,
+          last_backup_at: null,
         });
         this.insert(user, 'accounts', {
           id: 'ben-bank',
@@ -253,9 +262,36 @@ export class FakeSupabase {
           (row) => row.id !== args.from_id,
         );
         return done;
+      case 'restore_backup':
+        return this.restore(user, data as { backup: BackupContent });
       default:
         return failed(404, `No function ${name ?? ''}`);
     }
+  }
+
+  private restore(user: FakeUser, { backup }: { backup: BackupContent }) {
+    for (const table of ['transactions', 'accounts', 'categories'] as const) {
+      const others = this.rows(table).filter((r) => r.user_id !== user.id);
+      this.tables[table] = others;
+      for (const row of backup[table]) {
+        this.insert(user, table, {
+          ...row,
+          ...(table === 'transactions' && { deleted_at: null }),
+        });
+      }
+    }
+    const settings = this.rows('settings').find((r) => r.user_id === user.id);
+    const { display_name, month_start_day, theme, last_account_id } =
+      backup.settings;
+    if (settings) {
+      Object.assign(settings, {
+        display_name,
+        month_start_day,
+        theme,
+        last_account_id,
+      });
+    }
+    return done;
   }
 
   private insert(user: FakeUser, table: string, row: Row) {

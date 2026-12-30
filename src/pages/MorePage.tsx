@@ -14,7 +14,7 @@ import { cardClass, selectClass, secondaryButton } from '../components/styles';
 import { useBook } from '../data/context';
 import { useAction } from '../data/useAction';
 import { useAuth } from '../features/auth/context';
-import { formatRange, monthOf } from '../lib/dates';
+import { formatMoment, formatRange, monthOf } from '../lib/dates';
 import { rangeOfMonth } from '../lib/periods';
 
 function MenuLink(props: {
@@ -45,7 +45,15 @@ function MenuLink(props: {
 
 export function MorePage() {
   const { runQuietly } = useAction();
-  const { today, theme, setTheme, monthStartDay, setMonthStartDay } = useBook();
+  const {
+    today,
+    theme,
+    setTheme,
+    monthStartDay,
+    setMonthStartDay,
+    lastBackupAt,
+    isOffline,
+  } = useBook();
   const { displayName, signOut } = useAuth();
   const january = rangeOfMonth(
     { year: monthOf(today).year, month: 1 },
@@ -72,13 +80,17 @@ export function MorePage() {
           to="/more/export"
           icon={FileSpreadsheet}
           title="Export"
-          text="Coming in the next phase"
+          text="Excel or CSV"
         />
         <MenuLink
           to="/more/backup"
           icon={DatabaseBackup}
           title="Backup and restore"
-          text="Coming in the next phase"
+          text={
+            lastBackupAt
+              ? `Last backup: ${formatMoment(lastBackupAt)}`
+              : 'No backup yet'
+          }
         />
       </ul>
 
@@ -96,6 +108,7 @@ export function MorePage() {
               { value: 'system', label: 'System' },
             ]}
             value={theme}
+            disabled={isOffline}
             onChange={(next) => {
               runQuietly(() => setTheme(next));
             }}
@@ -113,6 +126,7 @@ export function MorePage() {
             <select
               {...field}
               value={monthStartDay}
+              disabled={isOffline}
               onChange={(event) => {
                 const day = Number(event.target.value);
                 runQuietly(() => setMonthStartDay(day));

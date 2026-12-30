@@ -17,6 +17,8 @@ export interface LoadedBook
     Omit<Settings, 'lastAccountId'>,
     Omit<BookSource, 'query'> {
   today: IsoDate;
+  /** Without internet, everything can be read but nothing changed. */
+  isOffline: boolean;
   /** The account to suggest for a new entry. Empty if there is none. */
   lastAccountId: string;
 }
